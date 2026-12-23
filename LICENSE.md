@@ -1,3 +1,17 @@
+# License
+
+Required Notice: Copyright 2026 Jarosław Kątnik (https://github.com/jkatnik/jkk-reader)
+
+This software is available under the PolyForm Noncommercial License 1.0.0, reproduced in full below, together with the following additional permission.
+
+## Additional Permission: Use of the Unmodified Software for Any Purpose
+
+The licensor grants everyone an additional copyright license, and a patent license of the same scope as in the PolyForm Noncommercial License 1.0.0, to install, run, and use the unmodified software for any purpose, including commercial purposes, and to make the copies needed for that within their own organization.
+
+This additional permission does not cover making changes or new works based on the software for commercial purposes, or selling or otherwise distributing the software for commercial purposes. The sections Notices, No Other Rights, Patent Defense, Violations, No Liability, and Definitions below also apply to this additional permission.
+
+---
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>

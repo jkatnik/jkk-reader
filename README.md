@@ -65,6 +65,9 @@ Historia, zakładki i ustawienia: `~/.local/state/jkk-reader/state.json`. Kopie 
 
 ## Licencja
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): wolno używać, zmieniać i rozpowszechniać w celach niekomercyjnych.
+- Używać programu może każdy i do wszystkiego, także w firmie.
+- Zmieniać kod i rozpowszechniać program wolno tylko w celach niekomercyjnych.
+
+Wiążąca treść: [LICENSE.md](LICENSE.md) (PolyForm Noncommercial 1.0.0 z dodatkową zgodą na użytek komercyjny bez zmian w kodzie).
 
 Required Notice: Copyright 2026 Jarosław Kątnik (https://github.com/jkatnik/jkk-reader)
