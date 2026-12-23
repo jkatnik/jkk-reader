@@ -50,3 +50,5 @@
 - [x] 7.9 Ctrl i kółko myszy zmieniają rozmiar czcionki; `test_ui.py czcionka`
 - [x] 7.10 Zakładki wszystkich dokumentów w akordeonie; `test_ui.py akordeon`
 - [x] 7.11 Instalacja przez `curl … | bash`; próba w tymczasowym katalogu domowym: instalacja, aktualizacja, `--default`, `--remove`
+- [x] 7.12 Wysyłanie na Boox: logowanie, pęk kluczy, błędy; `test_ui.py wysylka` na udawanym serwerze, `test.py` sprawdza podpis
+- [x] 7.13 Próba wysyłki na prawdziwe konto i czytnik

@@ -12,6 +12,7 @@ Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
 - historia z powrotem do ostatniego miejsca czytania
 - szerokość kolumny zmieniana przeciąganiem jej brzegu
 - otwieranie plików spod adresu URL, także ze stron plików w GitHub i GitLab
+- wysyłanie otwartego pliku na czytnik Boox przez internet
 - motywy jasny, ciemny i sepia, wybór kroju i rozmiaru czcionki (menu)
 - skrypty w dokumentach nie działają, a dokumenty nie mają dostępu do sieci, więc zdalne obrazy się nie pokażą
 
@@ -68,6 +69,14 @@ jkk-reader              # ostatnio czytane
 | F11 | pełny ekran |
 | F1 | lista skrótów |
 | Esc, Ctrl+W | zamknij panel, zamknij okno |
+
+## Wysyłanie na Boox
+
+Menu → „Wyślij na Boox” wysyła otwarty EPUB przez usługę send2boox; na czytniku książka pojawia się w „Push”. Plik Markdown idzie jako tekst `.txt`, bez obrazów. Za pierwszym razem trzeba podać e-mail albo telefon konta Boox i kod, który przyjdzie. Czytnik musi być zalogowany na to samo konto, na tym samym serwerze.
+
+- Plik trafia na serwery producenta czytnika. Limit to 200 MB.
+- Token logowania jest w systemowym pęku kluczy (wpis „Czytnik: konto Boox”); usunięcie wpisu wylogowuje. Potrzebny jest pakiet `gir1.2-secret-1`.
+- API jest nieoficjalne, więc producent może je zmienić. Opisały je projekty [onyx-send2boox](https://github.com/hrw/onyx-send2boox) i [my-boox](https://github.com/Tormen/my-boox).
 
 ## Dane
 

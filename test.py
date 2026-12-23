@@ -122,6 +122,28 @@ def test_state():
             os.unlink(os.path.join(os.path.dirname(p), backup))
 
 
+def test_boox_sign():
+    """Przykład z dokumentacji Aliyun OSS (podpis w wersji 1)."""
+    from reader import boox
+    assert boox.sign('OtxrzxIsfpFjA7SwPzILwy8Bw21TLhquhboDYROV', 'PUT', 'ODBGOERFMDMzQTczRUY3NUE3NzA5QzdFNUYzMDQxNEM=', 'text/html',
+                     'Thu, 17 Nov 2005 18:49:58 GMT', {'X-OSS-Meta-Author': 'foo@bar.com', 'X-OSS-Magic': 'abracadabra'},
+                     '/oss-example/nelson') == '26NBxoKdsyly4EDv6inkoDft/yA='
+
+
+def test_boox_account():
+    from reader import boox
+    for text, want in (('ż@x.pl', {'mobi': 'ż@x.pl'}), ('600 100 200', {'mobi': '600100200', 'area_code': '+48'}),
+                       ('+48600100200', {'mobi': '600100200', 'area_code': '+48'}), ('0048 600-100-200', {'mobi': '600100200', 'area_code': '+48'}),
+                       ('+49 1512345678', {'mobi': '1512345678', 'area_code': '+49'})):
+        assert boox.account(text) == want, text
+    for bad in ('+491512345678', 'jan', ''):
+        try:
+            boox.account(bad)
+        except boox.Error:
+            continue
+        raise AssertionError(bad)
+
+
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
         if name.startswith('test_'):

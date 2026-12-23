@@ -28,7 +28,11 @@
 .jkk entry { background: $bg; color: $fg; border: 1px solid $line; box-shadow: none; min-height: 26px; border-radius: 6px; }
 .jkk entry:focus { border-color: $accent; }
 .jkk entry.error { border-color: #d64545; color: #d64545; padding: 0 6px; }
+.jkk label.error { color: #d64545; }
+.jkk .toast { background: $fg; color: $bg; border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+.jkk .toast .flat-btn, .jkk .toast .flat-btn:hover { background: none; color: $bg; }
 .jkk .primary { background: $accent; color: #fff; border: 0; box-shadow: none; text-shadow: none; border-radius: 6px; min-height: 28px; padding: 0 14px; }
+.jkk .primary:disabled, .jkk entry:disabled { opacity: .45; }
 .jkk .secondary { background: none; color: $fg; border: 1px solid $line; box-shadow: none; text-shadow: none; border-radius: 6px; min-height: 26px; padding: 0 12px; }
 .jkk .secondary:hover { background: $hover; }
 /* bez cienia i marginesu: na X11 ich obszar jest nieprzezroczysty i zasłaniałby tekst wokół */

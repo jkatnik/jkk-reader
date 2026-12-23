@@ -2,7 +2,9 @@
 """Test na prawdziwych oknach (mignie kilka okien): ./test_ui.py [CZĘŚĆ...]; części biegną równolegle."""
 import hashlib
 import http.server
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -592,6 +594,128 @@ def akordeon(epub, md):
     assert heads(w) == [(epub, 'Książka')] == heads(m) and not m.record['marks'], 'usunięcie z innego okna'
 
 
+def wysylka(epub, md):
+    """Boox na udawanym serwerze: logowanie kodem, wysłanie pliku, wygasła sesja, błędy; pęk kluczy podmieniony."""
+    from reader import boox
+    calls, tokens, broken, devices, gate = [], {}, [], [], threading.Event()
+    gate.set()
+
+    class Server(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+            name, auth = re.sub('^/api/(1|v2)/', '', self.path), self.headers.get('Authorization')
+            if self.path.startswith('/api/') and (name in ('users/signin', 'users/checkRegistrationStatus')) != self.path.startswith('/api/v2/'):
+                name = 'zła wersja API: ' + self.path   # prawdziwy serwer odpowiada wtedy 404
+            calls.append((self.command, name, auth, body))
+            gate.wait(10)
+            data, status = {}, 200
+            if self.command == 'PUT' or name == 'push/saveAndPush' and broken:
+                status = 500 if name in broken or self.path.startswith('/magazyn') and 'plik' in broken else 200
+            elif name.endswith('/_bulk_docs'):
+                data, status = [{}], 201 if self.headers['Cookie'] == 'SyncGatewaySession=sesja' else 401
+            elif name == 'users/signin' and json.loads(body)['code'] != '123456':
+                data, status = {'result_code': 102001, 'message': ''}, 500
+            elif name == 'users/checkRegistrationStatus':
+                data = {'data': {'isRegistered': json.loads(body)['account'] == '600100200'}}
+            elif name in ('users/signupByPhoneOrEmail', 'users/signin'):
+                data = {'data': {'token': 'żeton'}} if json.loads(body)['code'] == '123456' else {'result_code': 9, 'message': 'zły kod'}
+            elif name != 'users/sendMobileCode' and auth != 'Bearer dobry':
+                status = 401
+            else:
+                data = {'data': {'users/me': {'uid': 'u1'}, 'users/syncToken': {'session_id': 'sesja'}, 'users/getDevice': devices, 'config/buckets': {'onyx-cloud': {'bucket': 'b', 'aliEndpoint': 'x'}},
+                                 'config/stss': {'AccessKeyId': 'i', 'AccessKeySecret': 's', 'SecurityToken': 't'}}.get(name)}
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps(data if isinstance(data, list) else {'result_code': 0, **data}).encode())
+        do_GET = do_POST = do_PUT = answer
+
+        def log_message(self, *_a):
+            pass
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = 'http://127.0.0.1:%d' % server.server_port
+    boox.SERVERS = ((base, 'Test'),)
+    boox.upload_url = lambda _b, _e: base + '/magazyn'
+    boox.load_token, boox.save_token = tokens.get, lambda s, _t: tokens.update({s: 'dobry'})
+
+    w = opened(epub)
+    w.send_boox()
+    email, code, info = w.boox_fields
+    ok = lambda: w.dialog.response(A.Gtk.ResponseType.OK)
+    ok()
+    assert not calls, 'bez adresu nic nie wychodzi'
+    email.set_text('ktoś@example.invalid')
+    ok()
+    wait(code.get_visible, 'pole na kod')
+    code.set_text('000000')
+    gate.clear()
+    ok()
+    button = w.dialog.get_widget_for_response(A.Gtk.ResponseType.OK)
+    assert info.get_text() == 'Logowanie…' and not button.get_sensitive() and not code.is_sensitive(), 'praca w toku'
+    gate.set()
+    wait(lambda: 'zły kod' in info.get_text(), 'zły kod')
+    copied = w.boox_copy.details     # bez klikania, żeby test nie nadpisywał schowka użytkownika
+    assert w.boox_copy.get_visible() and 'zły kod' in copied and 'ktoś@' not in copied, copied
+    assert button.get_sensitive() and code.is_sensitive() and info.get_style_context().has_class('error')
+    code.set_text('123456')
+    ok()
+    wait(lambda: w.dialog and 'nie jest przypisany żaden czytnik' in w.boox_fields[2].get_text(), 'konto bez czytnika')
+    assert not any(c[0] == 'PUT' for c in calls), 'bez czytnika książka nie wychodzi z komputera'
+    w.dialog.response(A.Gtk.ResponseType.CANCEL)
+    devices.append({'model': 'Boox'})
+    w.send_boox()
+    wait(lambda: 'Wysłano' in w.toast.get_text(), 'wysłane po zalogowaniu')
+    put = next(c for c in calls if c[0] == 'PUT')
+    with open(epub, 'rb') as f:
+        assert put[3] == f.read() and put[2].startswith('OSS i:') and put[1].startswith('/magazyn/u1/push/') and put[1].endswith('.epub')
+    last = json.loads(calls[-1][3])['data']
+    assert calls[-1][1] == 'push/saveAndPush' and last['name'] == 'książka.epub' and put[1].endswith(last['resourceKey']), last
+    doc = json.loads(next(c for c in calls if c[1].endswith('_bulk_docs'))[3])['docs'][0]
+    link = json.loads(doc['content'])['storage']['epub']['oss']['url']
+    assert json.loads(calls[-1][3])['cbMsg'] == {'id': doc['_id'], 'rev': doc['_rev']} and last['resourceKey'] in link and 'Signature=' in link
+    app.flush()
+    with open(state.PATH) as f:
+        assert 'dobry' not in f.read() and state.load()['boox'] == {'server': base, 'email': 'ktoś@example.invalid'}, 'token poza plikiem stanu'
+
+    broken.append('plik')
+    w.send_boox()
+    wait(lambda: '500' in w.toast.get_text(), 'błąd wysyłki')
+    assert not app.sending
+    broken[:] = ['push/saveAndPush']
+    w.send_boox()
+    wait(lambda: 'saveAndPush' in w.toast.get_text(), 'błąd zgłoszenia')
+    gone = json.loads(calls[-1][3])['docs'][0]
+    assert gone['_deleted'] and gone['_id'] == json.loads(calls[-2][3])['cbMsg']['id'], 'nieudana wysyłka nie zostawia wpisu'
+    broken.clear()
+    tokens[base] = 'stary'
+    w.send_boox()
+    wait(lambda: w.dialog, 'ponowne logowanie')
+    assert 'wygasła' in w.boox_fields[2].get_text() and w.boox_fields[0].get_text() == 'ktoś@example.invalid'
+    email, code, info = w.boox_fields
+    email.set_text('600 100 200')
+    ok()
+    wait(code.get_visible, 'pole na kod z SMS-a')
+    assert json.loads(calls[-1][3]) == {'mobi': '600100200', 'area_code': '+48'}
+    code.set_text('123456')
+    ok()
+    wait(lambda: 'Wysłano' in w.toast.get_text(), 'wysłane po zalogowaniu telefonem')
+    assert not w.busy.get_visible(), 'koniec kręciołka'
+    assert next(json.loads(c[3]) for c in calls if c[1] == 'users/signin') == {'account': '600100200', 'areaCode': '+48', 'code': '123456'}
+    for phone, versions in (('600100200', ['signin', 'checkRegistrationStatus', 'signupByPhoneOrEmail']), ('600100201', ['signin', 'checkRegistrationStatus'])):
+        calls.clear()
+        try:
+            boox.login(base, phone, '000000')
+        except boox.Error as e:
+            assert ('nie ma konta' in str(e)) == (phone == '600100201'), e
+            assert '/api/' in e.details() and phone not in e.details() and '000000' not in e.details(), e.details()
+        assert [c[1].rpartition('/')[2] for c in calls] == versions, 'nieznany numer nie zakłada konta'
+    m = opened(md)
+    m.send_boox()
+    wait(lambda: 'Wysłano' in m.toast.get_text(), 'markdown')
+    assert json.loads(calls[-1][3])['data']['name'] == 'plik ż.txt'
+    server.shutdown()
+
+
 def czcionka(epub, md):
     w = opened(epub)
     whole(w)
@@ -684,7 +808,7 @@ def okno(epub, md):
     assert state.load()['window'] == ''
 
 
-PARTS = {f.__name__: f for f in (akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
+PARTS = {f.__name__: f for f in (wysylka, akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
 
 if __name__ == '__main__':
     try:

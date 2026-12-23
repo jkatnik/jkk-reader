@@ -61,6 +61,9 @@ Menu WebKita to `Gtk.Menu`, które w X11 przechwytuje klawiaturę, więc Cinnamo
 ### Adresy URL
 Pobiera je libsoup, który i tak jest wczytany, do `~/.cache/jkk-reader/<skrót adresu>/`; dalej to zwykły plik, więc izolacja się nie zmienia. Ścieżka zależy tylko od adresu, więc miejsce czytania i zakładki zostają po ponownym pobraniu. Limit 200 MB. Obrazy względne z sieci się nie pokazują, tak jak każde inne zdalne.
 
+### Wysyłanie na Boox
+send2boox nie ma oficjalnego API; kolejność jest taka jak na stronie eur.boox.com: `users/me`, `users/getDevice`, `config/buckets`, `config/stss`, jeden `PUT` do Aliyun OSS z podpisem w wersji 1, wpis w `/neocloud/` i `push/saveAndPush`. Bez przypisanego czytnika serwer odpowiada tylko „500 Push error”, więc program sprawdza to przed przesłaniem pliku. Nieudane zgłoszenie usuwa wpis. Wystarcza biblioteka standardowa, w osobnym wątku. Moduł ładuje się dopiero przy wysyłce, żeby nie spowalniać startu. Przekierowania są wyłączone, bo zaniosłyby token pod inny adres. Token trzyma libsecret; bez niego wysyłka jest niedostępna, a nie zapisuje tokenu w pliku.
+
 ### Szerokość kolumny
 Zmienna CSS `--jkk-col` mnoży domyślne 64 znaki, więc zmiana nie wymaga wymiany arkusza. Podczas przeciągania przelicza się tylko widoczna część książki, reszta po puszczeniu.
 

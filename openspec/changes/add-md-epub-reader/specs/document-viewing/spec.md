@@ -86,7 +86,7 @@ Program SHALL wyświetlić zrozumiały komunikat, gdy pliku nie da się otworzy�
 - **THEN** okno informuje, że książka jest zabezpieczona DRM
 
 ### Requirement: Otwieranie adresu URL
-Program SHALL otwierać plik Markdown lub EPUB spod adresu http lub https podanego w wierszu poleceń albo w oknie programu. Sieci SHALL używać tylko na takie żądanie; sam dokument nadal MUST NOT mieć do niej dostępu.
+Program SHALL otwierać plik Markdown lub EPUB spod adresu http lub https podanego w wierszu poleceń albo w oknie programu. Sieci SHALL używać tylko na wyraźne żądanie użytkownika; sam dokument nadal MUST NOT mieć do niej dostępu.
 
 #### Scenario: Plik z sieci
 - **WHEN** użytkownik podaje adres pliku Markdown lub EPUB, także adres strony tego pliku w GitHub
@@ -99,3 +99,31 @@ Program SHALL otwierać plik Markdown lub EPUB spod adresu http lub https podane
 #### Scenario: Adres bez dokumentu
 - **WHEN** adres prowadzi do strony WWW, nie istnieje lub nie odpowiada
 - **THEN** okno pokazuje przyczynę
+
+### Requirement: Wysyłanie na czytnik Boox
+Program SHALL wysyłać otwarty plik na czytnik Boox przez usługę send2boox, po zalogowaniu kodem z e-maila lub SMS-a. Token logowania MUST być przechowywany w systemowym pęku kluczy, a nie w pliku.
+
+#### Scenario: Pierwsza wysyłka
+- **WHEN** użytkownik wybiera „Wyślij na Boox” i nie jest zalogowany
+- **THEN** program prosi o e-mail albo telefon i kod, a po zalogowaniu wysyła plik i potwierdza to komunikatem
+
+#### Scenario: Trwająca operacja
+- **WHEN** program wysyła kod, loguje lub przesyła plik
+- **THEN** pokazuje kręciołek z opisem, a przycisk i pola logowania są zablokowane do końca operacji
+
+#### Scenario: Nieudane logowanie
+- **WHEN** serwer nie uznaje kodu albo nie zna numeru telefonu
+- **THEN** okno logowania pokazuje przyczynę wyróżnionym tekstem i nie zakłada nowego konta
+
+#### Scenario: Wygasła sesja
+- **WHEN** serwer odrzuca token
+- **THEN** program prosi o ponowne zalogowanie, a potem wysyła plik
+
+#### Scenario: Konto bez czytnika
+- **WHEN** do konta na wybranym serwerze nie jest przypisany żaden czytnik
+- **THEN** program mówi o tym przed przesłaniem pliku i pozwala wybrać inne konto lub serwer
+
+#### Scenario: Błąd wysyłki
+- **WHEN** serwer nie odpowiada lub zwraca błąd
+- **THEN** okno pokazuje przyczynę, a dokument pozostaje otwarty
+- **AND** ikonka obok komunikatu kopiuje do schowka szczegóły błędu, bez danych logowania

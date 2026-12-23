@@ -79,6 +79,21 @@ def button(icon, tip, fn, css='flat-btn'):
     return b
 
 
+def copier():
+    """Ikonka kopiująca szczegóły błędu; widoczna, gdy jest co kopiować."""
+    def copy():
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(b.details, -1)
+        b.get_image().set_from_icon_name('object-select-symbolic', Gtk.IconSize.MENU)
+
+    def offer(error):
+        b.details = error.details() if error else ''
+        b.get_image().set_from_icon_name('edit-copy-symbolic', Gtk.IconSize.MENU)
+        b.set_visible(bool(error))
+    b = widget(button('edit-copy-symbolic', 'Kopiuj szczegóły błędu', copy), no_show_all=True)
+    b.offer = offer
+    return b
+
+
 def toggle_class(w, name, on):
     ctx = w.get_style_context()
     (ctx.add_class if on else ctx.remove_class)(name)
@@ -176,6 +191,11 @@ class Window(Gtk.ApplicationWindow):
         self.view.add_overlay(self.find)
         self.view.add_overlay(self.progress)
         self.view.set_overlay_pass_through(self.progress, True)
+        self.toast, self.toast_timer = label('', wrap=True, ellipsize=Pango.EllipsizeMode.NONE), 0
+        self.busy = Gtk.Spinner(no_show_all=True)
+        self.toast_copy = copier()
+        self.toast_box = box(self.busy, self.toast, self.toast_copy, css='toast', spacing=8, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin=24, no_show_all=True)
+        self.view.add_overlay(self.toast_box)
 
         self.l_error = label('', 'error', no_show_all=True, wrap=True, ellipsize=Pango.EllipsizeMode.NONE)
         opener = widget(Gtk.Button(label='Otwórz…'), 'primary', valign=Gtk.Align.CENTER)
@@ -256,7 +276,8 @@ class Window(Gtk.ApplicationWindow):
         font.set_image_position(Gtk.PositionType.RIGHT)
         font.set_tooltip_text('Krój czcionki')
         rows = [themes, font, sizes, widths, Gtk.Separator()]
-        for text, fn in (('Otwórz…', self.choose), ('Otwórz adres URL…', self.choose_url), ('Ostatnio czytane', self.show_start), ('Pełny ekran', self.toggle_full),
+        send = (('Wyślij na Boox', self.send_boox),) if self.doc else ()
+        for text, fn in (('Otwórz…', self.choose), ('Otwórz adres URL…', self.choose_url), *send, ('Ostatnio czytane', self.show_start), ('Pełny ekran', self.toggle_full),
                          ('Skróty klawiszowe', self.show_keys)):
             rows.append(self._menu_row(text, self.popover.popdown, fn))
         content = box(*rows, vertical=True, spacing=4)
@@ -311,6 +332,115 @@ class Window(Gtk.ApplicationWindow):
     @property
     def font(self):
         return self.app.font if self.preview is None else self.preview
+
+    # --- wysyłka na czytnik Boox
+
+    def say(self, text, seconds=5, error=None):
+        """Krótki komunikat nad tekstem; seconds=0 to trwająca praca: kręciołek i komunikat zostają do następnego."""
+        if self.toast_timer:
+            GLib.source_remove(self.toast_timer)
+            self.toast_timer = 0
+        self.toast.set_text(text)
+        self.toast.show()
+        self.busy.set_visible(not seconds)
+        self.busy.set_property('active', not seconds)
+        self.toast_copy.offer(error)
+        self.toast_box.show()
+
+        def hide():
+            self.toast_timer = 0
+            self.toast_box.hide()
+        if seconds:
+            self.toast_timer = GLib.timeout_add_seconds(seconds, hide)
+
+    def send_boox(self):
+        from . import boox   # dopiero tu: urllib spowalniałby start
+        if self.app.sending or not self.doc:
+            return
+        path, server = self.file, self.app.state.get('boox', {}).get('server')
+        if not server:
+            return self._boox_login()
+
+        def done(_result, error):
+            self.app.sending = False
+            self.app.release()
+            if self.closing:
+                return
+            if isinstance(error, boox.LoginNeeded):
+                self.toast_box.hide()
+                self._boox_login(error)
+            else:
+                self.say(str(error) if error else 'Wysłano. Książka czeka na czytniku w „Push”.', 12 if error else 6, error)
+        self.app.sending = True
+        self.app.hold()     # zamknięcie okna nie przerywa wysyłania
+        self.say('Wysyłanie na Boox: ' + os.path.basename(path), 0)
+        boox.background(lambda: boox.send(server, path), done)
+
+    def _boox_login(self, error=None):
+        from . import boox
+        known = self.app.state.get('boox', {})
+        dialog = widget(Gtk.Dialog(title='Konto Boox', transient_for=self, modal=True, use_header_bar=0), 'jkk')
+        info = label('', wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=52)
+        servers = Gtk.ComboBoxText()
+        for url, name in boox.SERVERS:
+            servers.append(url, '%s (%s)' % (name, url.split('//')[1]))
+        servers.set_active_id(known.get('server') or boox.SERVERS[0][0])
+        email = Gtk.Entry(text=known.get('email', ''), activates_default=True, placeholder_text='E-mail albo telefon konta Boox')
+        code = Gtk.Entry(activates_default=True, placeholder_text='Kod z e-maila lub SMS-a', no_show_all=True)
+        fields, busy = box(servers, email, code, vertical=True, spacing=8), Gtk.Spinner(no_show_all=True)
+        copy = copier()
+        dialog.get_content_area().add(box(box(busy, info, copy, spacing=8), fields, vertical=True, spacing=8, margin=14))
+        dialog.add_button('Anuluj', Gtk.ResponseType.CANCEL)
+        ok = widget(dialog.add_button('Wyślij kod', Gtk.ResponseType.OK), 'primary')
+        dialog.set_default_response(Gtk.ResponseType.OK)
+
+        def status(text, css='dim', working=False, error=None):
+            info.set_text(text)
+            copy.offer(error)
+            toggle_class(info, 'dim', css == 'dim')
+            toggle_class(info, 'error', css == 'error')
+            busy.set_visible(working)
+            busy.set_property('active', working)
+            fields.set_sensitive(not working)
+            ok.set_sensitive(not working)
+
+        def respond(_d, response):
+            if response != Gtk.ResponseType.OK:
+                self.dialog = None
+                return dialog.destroy()
+            server, who, digits = servers.get_active_id(), email.get_text().strip(), code.get_text().strip()
+            asking = not code.get_visible()
+            if not who or not asking and not digits:
+                return status('Wpisz e-mail albo telefon.' if asking else 'Wpisz kod z e-maila lub SMS-a.', 'error')
+            status('Wysyłanie kodu…' if asking else 'Logowanie…', working=True)
+
+            def done(_result, error):
+                if self.dialog is not dialog:   # anulowane w trakcie
+                    return
+                if error:
+                    status(str(error), 'error', error=error)
+                    (email if asking else code).grab_focus()
+                elif asking:
+                    status('Kod wysłany. Wpisz go poniżej.')
+                    for w in (servers, email):
+                        w.set_sensitive(False)
+                    code.show()
+                    code.grab_focus()
+                    ok.set_label('Zaloguj i wyślij plik')
+                else:
+                    self.app.state['boox'] = {'server': server, 'email': who}
+                    self.app.touch()
+                    self.dialog = None
+                    dialog.destroy()
+                    self.send_boox()
+            boox.background((lambda: boox.request_code(server, who)) if asking else (lambda: boox.login(server, who, digits)), done)
+        if error and str(error):
+            status(str(error), 'error', error=error)
+        else:
+            status('Plik trafi na serwer producenta czytnika. Zaloguj się na to samo konto i serwer, co na czytniku.')
+        dialog.connect('response', respond)
+        dialog.show_all()
+        self.dialog, self.boox_fields, self.boox_copy = dialog, (email, code, info), copy
 
     # --- widok startowy i otwieranie
 
@@ -925,7 +1055,7 @@ class Window(Gtk.ApplicationWindow):
 class Reader(Gtk.Application):
     def __init__(self, flags=Gio.ApplicationFlags.HANDLES_OPEN):
         super().__init__(application_id='pl.katnik.JkkReader', flags=flags)
-        self.docs, self.count, self.timer = {}, 0, 0
+        self.docs, self.count, self.timer, self.sending = {}, 0, 0, False
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
