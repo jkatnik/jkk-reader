@@ -2,6 +2,8 @@
 
 Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
 
+![Okno czytnika: spis treści z lewej, obok tekst książki z ilustracją](docs/zrzut.png)
+
 - książka jako jeden ciągły tekst, bez przełączania rozdziałów
 - delikatne podświetlenie wiersza pod kursorem
 - spis treści, wyszukiwanie w całym dokumencie
@@ -16,13 +18,28 @@ Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
 ## Instalacja
 
 ```bash
-git clone https://github.com/jkatnik/jkk-reader.git && cd jkk-reader
-./install.sh            # menu i „Otwórz za pomocą”
-./install.sh --default  # dodatkowo jako program domyślny dla .md i .epub
-./install.sh --remove
+curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash
+```
+
+Instaluje dla bieżącego użytkownika, bez `sudo`: program trafia do `~/.local/share/jkk-reader`, do menu i do „Otwórz za pomocą”. To samo polecenie aktualizuje program do najnowszej wersji. Opcje podaje się po `bash -s --`:
+
+```bash
+# dodatkowo jako program domyślny dla .md i .epub
+curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash -s -- --default
+
+# usunięcie programu; historia i zakładki zostają
+curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash -s -- --remove
+```
+
+Skrypt można najpierw przeczytać: [install.sh](install.sh). Można też zainstalować z kopii repozytorium; program działa wtedy wprost z niej:
+
+```bash
+git clone https://github.com/jkatnik/jkk-reader.git && cd jkk-reader && ./install.sh
 ```
 
 Wymaga pakietów, które są w standardowym Linux Mint 22 Cinnamon: Python 3 z PyGObject, GTK 3, WebKitGTK 4.1, libmd4c. Instalator sprawdza ich obecność.
+
+## Uruchamianie
 
 ```bash
 jkk-reader książka.epub notatki.md

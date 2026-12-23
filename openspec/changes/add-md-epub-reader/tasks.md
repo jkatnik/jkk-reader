@@ -49,3 +49,4 @@
 - [x] 7.8 Otwieranie adresu URL z historią, odnośnikami względnymi i błędami; `test_ui.py adres` i próba na GitHub i Project Gutenberg
 - [x] 7.9 Ctrl i kółko myszy zmieniają rozmiar czcionki; `test_ui.py czcionka`
 - [x] 7.10 Zakładki wszystkich dokumentów w akordeonie; `test_ui.py akordeon`
+- [x] 7.11 Instalacja przez `curl … | bash`; próba w tymczasowym katalogu domowym: instalacja, aktualizacja, `--default`, `--remove`

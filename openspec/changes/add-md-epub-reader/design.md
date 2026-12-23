@@ -80,4 +80,4 @@ Makieta: `mockup.svg`. Pasek to `Gtk.HeaderBar` z tytułem, więc nie ma osobnej
 
 ## Migration Plan
 
-`install.sh` tworzy dowiązanie, wpis `.desktop` i ikonę; `install.sh --default` dodatkowo ustawia program jako domyślny. Wycofanie: `install.sh --remove`.
+`install.sh` tworzy dowiązanie, wpis `.desktop` i ikonę; `install.sh --default` dodatkowo ustawia program jako domyślny. Uruchomiony przez `curl … | bash` najpierw pobiera archiwum gałęzi `main` do `~/.local/share/jkk-reader`. Wycofanie: `install.sh --remove`.
