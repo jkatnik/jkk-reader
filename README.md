@@ -62,3 +62,9 @@ Historia, zakładki i ustawienia: `~/.local/state/jkk-reader/state.json`. Kopie 
 ./test.py      # dokumenty i stan
 ./test_ui.py   # prawdziwe okna, ok. 5 s
 ```
+
+## Licencja
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): wolno używać, zmieniać i rozpowszechniać w celach niekomercyjnych.
+
+Required Notice: Copyright 2026 Jarosław Kątnik (https://github.com/jkatnik/jkk-reader)
