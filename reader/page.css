@@ -1,0 +1,41 @@
+:root { color-scheme: $scheme; }
+html { background: $bg !important; color: $fg !important; }
+body {
+  box-sizing: border-box; max-width: calc(64ch * var(--jkk-col, 1) + 48px) !important; margin: 0 auto !important;
+  padding: 30px 24px 64px !important; background: transparent !important; color: inherit !important;
+  line-height: 1.6; overflow-wrap: break-word;
+}
+/* EPUB: strona złożona z ramek, po jednej na plik książki; granice plików mają być niewidoczne */
+#jkk-book { max-width: none !important; padding: 16px 0 50px !important; }
+#jkk-book > iframe { display: block; width: 100%; height: 0; border: 0; background: $bg; }
+a { color: $link; text-underline-offset: 2px; }
+img, svg { max-width: 100% !important; max-height: calc(var(--jkk-vh, 1vh) * 96); }
+img { height: auto; object-fit: contain; }
+::selection, ::highlight(jkk-now) { background-color: $accent; color: #fff; }
+::highlight(jkk-hits) { background-color: $mark; color: $fg; }
+.jkk-line {
+  position: absolute; pointer-events: none; border-radius: 4px; background: color-mix(in srgb, $fg 7%, transparent);
+}
+/* uchwyty na brzegach kolumny: przy zbliżeniu kreska, pod kursorem linia na całą wysokość */
+.jkk-edge { position: fixed; z-index: 2147483646; top: 0; bottom: 0; left: calc(50% - var(--jkk-edge) - 6px); width: 12px; cursor: col-resize; }
+.jkk-edge + .jkk-edge { left: calc(50% + var(--jkk-edge) - 6px); }
+.jkk-edge::before {
+  content: ""; position: absolute; left: 4px; width: 4px; top: calc(50% - 24px); height: 48px; border-radius: 2px;
+  background: $edge; opacity: 0; transition: opacity .2s;
+}
+.jkk-near .jkk-edge::before { opacity: 1; }
+.jkk-edge:hover::before, .jkk-drag .jkk-edge::before { left: 5px; width: 2px; top: 0; height: 100%; background: $accent; opacity: 1; }
+#jkk-note {
+  position: fixed; z-index: 2147483647; box-sizing: border-box; width: max-content; max-width: min(27em, calc(100vw - 24px));
+  background: $bg !important; border: 1px solid $edge !important; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .22);
+  font-size: .88em; line-height: 1.5; text-align: left; text-indent: 0;
+}
+#jkk-note > div { max-height: 45vh; overflow-y: auto; padding: 10px 14px; }
+#jkk-note > div > * { margin: 0 0 .6em !important; text-indent: 0; }
+#jkk-note > div > :last-child { margin-bottom: 0 !important; }
+#jkk-note::before {
+  content: ""; position: absolute; left: calc(var(--tip) - 6px); width: 10px; height: 10px; transform: rotate(45deg);
+  background: $bg; border: solid $edge; border-width: 1px 0 0 1px;
+}
+#jkk-note.below::before { top: -6px; }
+#jkk-note.above::before { bottom: -6px; border-width: 0 1px 1px 0; }

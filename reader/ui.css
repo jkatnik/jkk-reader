@@ -1,0 +1,43 @@
+.jkk, .jkk stack, .jkk list, .jkk viewport { background: $bg; color: $fg; }
+.jkk headerbar { background: $bar; color: $fg; border: 0; border-bottom: 1px solid $line; box-shadow: none; min-height: 36px; padding: 0 6px; }
+.jkk headerbar button, .jkk .flat-btn { background: none; border: 0; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; color: $fg; min-height: 26px; min-width: 26px; padding: 0 2px; margin: 0; border-radius: 6px; }
+.jkk headerbar button:hover, .jkk headerbar button:checked, .jkk .flat-btn:hover, .jkk .flat-btn:checked { background: $hover; }
+.jkk headerbar button:disabled { opacity: .35; }
+.jkk headerbar button.on { color: $accent; }
+.jkk button:focus { outline: 2px solid $accent; outline-offset: -2px; }
+.jkk .title { font-weight: 600; font-size: 13px; }
+.jkk .dim { color: $dim; font-size: 12px; }
+.jkk .head { font-weight: 600; font-size: 17px; }
+.jkk .error { background: $soft; color: $fg; border-radius: 8px; padding: 10px 14px; }
+.jkk .side, .jkk .side stack, .jkk .side list, .jkk .side viewport { background: $bar; }
+.jkk .side { border-right: 1px solid $line; }
+.jkk .side row { padding: 5px 8px; margin: 1px 6px; border-radius: 6px; font-size: 13px; }
+.jkk .side row.group { font-weight: 600; padding-left: 2px; }
+.jkk .side row.group .dim { font-weight: 400; margin-right: 6px; }
+.jkk .side stackswitcher { padding: 8px; }
+.jkk .side stackswitcher button { background: none; border: 0; box-shadow: none; text-shadow: none; color: $dim; font-size: 12px; min-height: 24px; padding: 0 10px; border-radius: 6px; }
+.jkk .side stackswitcher button:checked { background: $sel; color: $fg; }
+.jkk row { background: none; color: $fg; }
+.jkk row:hover { background: $hover; }
+.jkk row:selected { background: $sel; }
+.jkk row:selected label { color: $link; }
+.jkk .recent row { padding: 8px 12px; border-radius: 8px; }
+.jkk progressbar, .jkk progressbar trough, .jkk progressbar progress { min-height: 2px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.jkk progressbar progress { background: $accent; }
+.jkk .find { background: $bar; border: 1px solid $line; border-top: 0; border-radius: 0 0 8px 8px; padding: 6px; }
+.jkk entry { background: $bg; color: $fg; border: 1px solid $line; box-shadow: none; min-height: 26px; border-radius: 6px; }
+.jkk entry:focus { border-color: $accent; }
+.jkk entry.error { border-color: #d64545; color: #d64545; padding: 0 6px; }
+.jkk .primary { background: $accent; color: #fff; border: 0; box-shadow: none; text-shadow: none; border-radius: 6px; min-height: 28px; padding: 0 14px; }
+.jkk .secondary { background: none; color: $fg; border: 1px solid $line; box-shadow: none; text-shadow: none; border-radius: 6px; min-height: 26px; padding: 0 12px; }
+.jkk .secondary:hover { background: $hover; }
+/* bez cienia i marginesu: na X11 ich obszar jest nieprzezroczysty i zasłaniałby tekst wokół */
+.jkk popover.background, .jkk popover.background:backdrop { background: $bg; color: $fg; border: 1px solid $edge; padding: 6px; margin: 0; box-shadow: none; }
+.jkk .menu { background: $bg; border: 1px solid $edge; border-radius: 8px; padding: 4px; }
+.jkk popover button, .jkk .menu button { background: none; border: 0; box-shadow: none; text-shadow: none; color: $fg; min-height: 28px; padding: 0 10px; border-radius: 6px; }
+.jkk popover button:hover, .jkk .menu button:hover, .jkk .menu button:focus { background: $hover; }
+.jkk popover button.on { background: $sel; color: $link; }
+.jkk .fonts undershoot { background: none; }
+.jkk .fonts row { padding: 6px 10px; border-radius: 6px; font-size: 15px; }
+.jkk .menu button image { margin-right: 8px; color: $dim; }
+.jkk scrollbar { background: none; border: 0; }
