@@ -1,12 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Czytnik
-GenericName=Czytnik Markdown i EPUB
-Comment=Szybki czytnik plików Markdown i EPUB
+Name=Reader
+Name[pl]=Czytnik
+GenericName=Markdown and EPUB reader
+GenericName[pl]=Czytnik Markdown i EPUB
+Comment=Fast reader for Markdown and EPUB files
+Comment[pl]=Szybki czytnik plików Markdown i EPUB
 Exec="@BIN@" %F
 Icon=jkk-reader
 Terminal=false
 Categories=Office;Viewer;
 MimeType=text/markdown;application/epub+zip;
-Keywords=markdown;epub;ebook;książka;
+Keywords=markdown;epub;ebook;book;czytnik;książka;
 StartupWMClass=jkk-reader

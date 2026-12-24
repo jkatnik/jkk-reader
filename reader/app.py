@@ -16,9 +16,10 @@ gi.require_version('Soup', '3.0')
 gi.require_version('WebKit2', '4.1')
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Soup, WebKit2 as WK  # noqa: E402
 
-from . import remote, state  # noqa: E402
+from . import remote, state, texts  # noqa: E402
 from .epub import Epub  # noqa: E402
 from .md import Markdown, from_url, to_url  # noqa: E402
+from .texts import tr  # noqa: E402
 
 THEMES = {
     'light': dict(name='Jasny', scheme='light', bg='#ffffff', fg='#26282c', dim='#6f737b', line='#e3e3e6', soft='#f5f5f6',
@@ -40,10 +41,10 @@ FONT = '*:not(pre,pre *,code,code *,kbd,samp,tt,svg,svg *,math,math *){font-fami
 SIZE = 18  # domyślny rozmiar tekstu w px; powiększenie 1
 CSP = "default-src 'none'; img-src reader: data:; style-src reader: 'unsafe-inline'; font-src reader: data:; frame-src reader:; form-action 'none'"
 LOOKUP = (  # menu na zaznaczonym tekście: nazwa, ikona, adres
-    ('Google', 'edit-find-symbolic', 'https://www.google.pl/search?q='),
-    ('Wikipedii', 'jkk-wikipedia-symbolic', 'https://pl.wikipedia.org/w/index.php?search='),
-    ('YouTube', 'jkk-youtube-symbolic', 'https://www.youtube.com/results?search_query='),
-    ('Google Maps', 'jkk-map-symbolic', 'https://www.google.pl/maps/search/?api=1&query='))
+    ('Wyszukaj w Google', 'edit-find-symbolic', 'https://www.google.pl/search?q='),
+    ('Wyszukaj w Wikipedii', 'jkk-wikipedia-symbolic', 'https://pl.wikipedia.org/w/index.php?search='),
+    ('Wyszukaj w YouTube', 'jkk-youtube-symbolic', 'https://www.youtube.com/results?search_query='),
+    ('Wyszukaj w Google Maps', 'jkk-map-symbolic', 'https://www.google.pl/maps/search/?api=1&query='))
 EXTENSIONS = {'.md': Markdown, '.markdown': Markdown, '.epub': Epub}
 HERE = os.path.dirname(__file__)
 
@@ -89,7 +90,7 @@ def copier():
         b.details = error.details() if error else ''
         b.get_image().set_from_icon_name('edit-copy-symbolic', Gtk.IconSize.MENU)
         b.set_visible(bool(error))
-    b = widget(button('edit-copy-symbolic', 'Kopiuj szczegóły błędu', copy), no_show_all=True)
+    b = widget(button('edit-copy-symbolic', tr('Kopiuj szczegóły błędu'), copy), no_show_all=True)
     b.offer = offer
     return b
 
@@ -119,7 +120,7 @@ def clear(container):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title='Czytnik', icon_name='jkk-reader')
+        super().__init__(application=app, title=tr('Czytnik'), icon_name='jkk-reader')
         self.app = app
         self.doc = self.web = self.path = self.pos = self.host = self.file = None
         self.back, self.forward, self.query = [], [], ''
@@ -145,41 +146,41 @@ class Window(Gtk.ApplicationWindow):
     # --- budowa okna
 
     def _build(self):
-        self.b_side = button('view-list-symbolic', 'Spis treści (F9)', self.toggle_toc)
-        self.b_find = button('edit-find-symbolic', 'Znajdź (Ctrl+F)', self.find_open)
-        self.b_marks = button('jkk-bookmarks-symbolic', 'Lista zakładek (Ctrl+B)', self.toggle_marks)
-        self.b_mark = button('jkk-bookmark-add-symbolic', 'Dodaj zakładkę (Ctrl+D)', self.toggle_mark)
-        self.b_recent = button('document-open-recent-symbolic', 'Historia (Ctrl+H)', self.toggle_recent)
-        self.b_boox = button('document-send-symbolic', 'Wyślij na Boox', self.send_boox)
+        self.b_side = button('view-list-symbolic', tr('Spis treści (F9)'), self.toggle_toc)
+        self.b_find = button('edit-find-symbolic', tr('Znajdź (Ctrl+F)'), self.find_open)
+        self.b_marks = button('jkk-bookmarks-symbolic', tr('Lista zakładek (Ctrl+B)'), self.toggle_marks)
+        self.b_mark = button('jkk-bookmark-add-symbolic', tr('Dodaj zakładkę (Ctrl+D)'), self.toggle_mark)
+        self.b_recent = button('document-open-recent-symbolic', tr('Historia (Ctrl+H)'), self.toggle_recent)
+        self.b_boox = button('document-send-symbolic', tr('Wyślij na Boox'), self.send_boox)
         menu = widget(Gtk.MenuButton(image=Gtk.Image.new_from_icon_name('open-menu-symbolic', Gtk.IconSize.MENU)),
-                      'flat-btn', tooltip_text='Menu', valign=Gtk.Align.CENTER)
-        menu.get_accessible().set_name('Menu')
+                      'flat-btn', tooltip_text=tr('Menu'), valign=Gtk.Align.CENTER)
+        menu.get_accessible().set_name(tr('Menu'))
         self.context = None
         self.popover = Gtk.Popover()
         self.popover.connect('show', lambda _p: self._fill_menu())
         self.popover.connect('hide', lambda _p: self._preview(None))
         menu.set_popover(self.popover)
-        self.l_title, self.l_chapter, self.l_pct = label('Czytnik', 'title'), label('', 'dim'), label('', 'dim', ellipsize=Pango.EllipsizeMode.NONE)
+        self.l_title, self.l_chapter, self.l_pct = label(tr('Czytnik'), 'title'), label('', 'dim'), label('', 'dim', ellipsize=Pango.EllipsizeMode.NONE)
         bar = Gtk.HeaderBar(show_close_button=True, has_subtitle=False, spacing=4,
                             decoration_layout=':minimize,maximize,close',
                             custom_title=box(self.l_title, self.l_chapter, self.l_pct, spacing=10))
         for w in (self.b_side, self.b_marks, self.b_recent, Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),
-                  button('document-open-symbolic', 'Otwórz (Ctrl+O)', self.choose),
-                  button('jkk-link-symbolic', 'Otwórz adres URL (Ctrl+L)', self.choose_url), self.b_boox):
+                  button('document-open-symbolic', tr('Otwórz (Ctrl+O)'), self.choose),
+                  button('jkk-link-symbolic', tr('Otwórz adres URL (Ctrl+L)'), self.choose_url), self.b_boox):
             bar.pack_start(w)
-        for w in (menu, self.b_mark, self.b_find, button('view-fullscreen-symbolic', 'Pełny ekran (F11)', self.toggle_full)):
+        for w in (menu, self.b_mark, self.b_find, button('view-fullscreen-symbolic', tr('Pełny ekran (F11)'), self.toggle_full)):
             bar.pack_end(w)
         self.set_titlebar(bar)
 
         self.toc, self.marks = Gtk.ListBox(), Gtk.ListBox()
         self.toc.connect('row-activated', lambda _l, r: self._go_toc(r.get_index()))
         self.marks.connect('row-activated', lambda _l, r: self._pick_mark(r))
-        self.marks.set_placeholder(label('Ctrl+D dodaje zakładkę', 'dim', margin=16, visible=True))
+        self.marks.set_placeholder(label(tr('Ctrl+D dodaje zakładkę'), 'dim', margin=16, visible=True))
         self.history = Gtk.ListBox()
         self.history.connect('row-activated', lambda _l, r: self._pick_recent(r))
         self.history.connect('map', self._fill_recent)     # postęp w innych oknach mógł się zmienić
         self.tabs = Gtk.Stack(vexpand=True)
-        for name, title, w in (('toc', 'Spis treści', self.toc), ('marks', 'Zakładki', self.marks), ('recent', 'Historia', self.history)):
+        for name, title, w in (('toc', tr('Spis treści'), self.toc), ('marks', tr('Zakładki'), self.marks), ('recent', tr('Historia'), self.history)):
             sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             sw.add(w)
             self.tabs.add_titled(sw, name, title)
@@ -187,12 +188,12 @@ class Window(Gtk.ApplicationWindow):
         self.side = box(Gtk.StackSwitcher(stack=self.tabs, halign=Gtk.Align.START), self.tabs,
                         vertical=True, css='side', width_request=180, no_show_all=True)
 
-        self.entry = Gtk.SearchEntry(width_chars=24, placeholder_text='Szukaj w dokumencie')
+        self.entry = Gtk.SearchEntry(width_chars=24, placeholder_text=tr('Szukaj w dokumencie'))
         self.entry.connect('activate', lambda _e: self.find_next())
         self.entry.connect('changed', lambda _e: toggle_class(self.entry, 'error', False))
-        self.find = box(self.entry, button('go-up-symbolic', 'Poprzednie (Shift+F3)', self.find_prev),
-                        button('go-down-symbolic', 'Następne (F3)', self.find_next),
-                        button('window-close-symbolic', 'Zamknij (Esc)', self.escape), css='find', spacing=4,
+        self.find = box(self.entry, button('go-up-symbolic', tr('Poprzednie (Shift+F3)'), self.find_prev),
+                        button('go-down-symbolic', tr('Następne (F3)'), self.find_next),
+                        button('window-close-symbolic', tr('Zamknij (Esc)'), self.escape), css='find', spacing=4,
                         halign=Gtk.Align.END, valign=Gtk.Align.START, margin_end=16, no_show_all=True)
         self.progress = Gtk.ProgressBar(valign=Gtk.Align.END)
         self.view = Gtk.Overlay(hexpand=True)
@@ -206,16 +207,16 @@ class Window(Gtk.ApplicationWindow):
         self.view.add_overlay(self.toast_box)
 
         self.l_error = label('', 'error', no_show_all=True, wrap=True, ellipsize=Pango.EllipsizeMode.NONE)
-        opener = widget(Gtk.Button(label='Otwórz…'), 'primary', valign=Gtk.Align.CENTER)
+        opener = widget(Gtk.Button(label=tr('Otwórz…')), 'primary', valign=Gtk.Align.CENTER)
         opener.connect('clicked', lambda _b: self.choose())
-        address = widget(Gtk.Button(label='Adres URL…'), 'secondary', valign=Gtk.Align.CENTER, tooltip_text='Otwórz adres URL (Ctrl+L)')
+        address = widget(Gtk.Button(label=tr('Adres URL…')), 'secondary', valign=Gtk.Align.CENTER, tooltip_text=tr('Otwórz adres URL (Ctrl+L)'))
         address.connect('clicked', lambda _b: self.choose_url())
         self.recent = widget(Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE), 'recent')
         self.recent.connect('row-activated', lambda _l, r: self._pick_recent(r))
-        self.recent.set_placeholder(label('Otwórz plik Markdown lub EPUB, a pojawi się tutaj.', 'dim', margin=24, visible=True))
+        self.recent.set_placeholder(label(tr('Otwórz plik Markdown lub EPUB, a pojawi się tutaj.'), 'dim', margin=24, visible=True))
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         sw.add(self.recent)
-        start = box(self.l_error, box(label('Ostatnio czytane', 'head', hexpand=True), address, opener, spacing=8), sw,
+        start = box(self.l_error, box(label(tr('Ostatnio czytane'), 'head', hexpand=True), address, opener, spacing=8), sw,
                     vertical=True, spacing=14, margin=20)
         self.pages = Gtk.Stack()
         self.pages.add_named(start, 'start')
@@ -266,37 +267,40 @@ class Window(Gtk.ApplicationWindow):
             b.connect('clicked', lambda _b: fn())
             return b
 
-        themes = box(*(item(t['name'], lambda n=n: (self.app.set_theme(n), self._fill_menu()),
+        themes = box(*(item(tr(t['name']), lambda n=n: (self.app.set_theme(n), self._fill_menu()),
                             'on' if n == self.app.theme else '', hexpand=True) for n, t in THEMES.items()), spacing=2)
-        size = item('', self.normal, hexpand=True, tooltip_text='Rozmiar czcionki; kliknięcie przywraca domyślny')
-        width = item('', lambda: self.app.set_column(1), hexpand=True, tooltip_text='Szerokość kolumny; kliknięcie przywraca domyślną')
+        chosen = self.app.state.get('lang') or ''
+        languages = box(*(item(text, lambda n=n: self.app.set_language(n), 'on' if n == chosen else '', hexpand=True)
+                          for n, text in (('', tr('Systemowy')), ('pl', 'Polski'), ('en', 'English'))), spacing=2)
+        size = item('', self.normal, hexpand=True, tooltip_text=tr('Rozmiar czcionki; kliknięcie przywraca domyślny'))
+        width = item('', lambda: self.app.set_column(1), hexpand=True, tooltip_text=tr('Szerokość kolumny; kliknięcie przywraca domyślną'))
 
         def show_size():
             size.set_label('%d px' % self.app.size)
-            width.set_label('Kolumna %d%%' % round(self.app.column * 100))
+            width.set_label(tr('Kolumna %d%%') % round(self.app.column * 100))
         self.show_size = show_size
         show_size()
-        widths = box(item('−', self.narrower, tooltip_text='Węższa kolumna'), width,
-                     item('+', self.wider, tooltip_text='Szersza kolumna'), spacing=2)
-        sizes = box(item('−', self.smaller, tooltip_text='Mniejszy tekst'), size,
-                    item('+', self.bigger, tooltip_text='Większy tekst'), spacing=2)
+        widths = box(item('−', self.narrower, tooltip_text=tr('Węższa kolumna')), width,
+                     item('+', self.wider, tooltip_text=tr('Szersza kolumna')), spacing=2)
+        sizes = box(item('−', self.smaller, tooltip_text=tr('Mniejszy tekst')), size,
+                    item('+', self.bigger, tooltip_text=tr('Większy tekst')), spacing=2)
         if page == 'fonts':
-            back = self._menu_row('Krój czcionki', lambda: None, self._fill_menu, 'go-previous-symbolic')
+            back = self._menu_row(tr('Krój czcionki'), lambda: None, self._fill_menu, 'go-previous-symbolic')
             content = box(back, sizes, Gtk.Separator(), self._font_list(), vertical=True, spacing=4)
             content.show_all()
             return self.popover.add(content)
-        font = self._menu_row(self.app.font or 'Czcionka domyślna', lambda: None, lambda: self._fill_menu('fonts'), 'go-next-symbolic')
+        font = self._menu_row(self.app.font or tr('Czcionka domyślna'), lambda: None, lambda: self._fill_menu('fonts'), 'go-next-symbolic')
         font.set_image_position(Gtk.PositionType.RIGHT)
-        font.set_tooltip_text('Krój czcionki')
-        keys = self._menu_row('Skróty klawiszowe', self.popover.popdown, self.show_keys)
-        content = box(themes, font, sizes, widths, Gtk.Separator(), keys, vertical=True, spacing=4)
+        font.set_tooltip_text(tr('Krój czcionki'))
+        keys = self._menu_row(tr('Skróty klawiszowe'), self.popover.popdown, self.show_keys)
+        content = box(themes, languages, font, sizes, widths, Gtk.Separator(), keys, vertical=True, spacing=4)
         content.show_all()
         self.popover.add(content)
 
     def _font_list(self):
         rows = Gtk.ListBox()
         for name in ['', *self.app.fonts]:
-            text = label(name or 'Domyślna', ellipsize=Pango.EllipsizeMode.NONE)
+            text = label(name or tr('Domyślna'), ellipsize=Pango.EllipsizeMode.NONE)
             if name:
                 attrs = Pango.AttrList()
                 attrs.insert(Pango.attr_family_new(name))
@@ -373,34 +377,37 @@ class Window(Gtk.ApplicationWindow):
         def done(_result, error):
             self.app.sending = False
             self.app.release()
+            win = self      # po zmianie języka plik jest już w innym oknie
             if self.closing:
+                win = next((w for w in self.app.get_windows() if isinstance(w, Window) and w.file == path), None)
+            if not win:
                 return
             if isinstance(error, boox.LoginNeeded):
-                self.toast_box.hide()
-                self._boox_login(error)
+                win.toast_box.hide()
+                win._boox_login(error)
             else:
-                self.say(str(error) if error else 'Wysłano. Książka czeka na czytniku w „Push”.', 12 if error else 6, error)
+                win.say(str(error) if error else tr('Wysłano. Książka czeka na czytniku w „Push”.'), 12 if error else 6, error)
         self.app.sending = True
         self.app.hold()     # zamknięcie okna nie przerywa wysyłania
-        self.say('Wysyłanie na Boox: ' + os.path.basename(path), 0)
+        self.say(tr('Wysyłanie na Boox: ') + os.path.basename(path), 0)
         boox.background(lambda: boox.send(server, path), done)
 
     def _boox_login(self, error=None):
         from . import boox
         known = self.app.state.get('boox', {})
-        dialog = widget(Gtk.Dialog(title='Konto Boox', transient_for=self, modal=True, use_header_bar=0), 'jkk')
+        dialog = widget(Gtk.Dialog(title=tr('Konto Boox'), transient_for=self, modal=True, use_header_bar=0), 'jkk')
         info = label('', wrap=True, ellipsize=Pango.EllipsizeMode.NONE, max_width_chars=52)
         servers = Gtk.ComboBoxText()
         for url, name in boox.SERVERS:
-            servers.append(url, '%s (%s)' % (name, url.split('//')[1]))
+            servers.append(url, '%s (%s)' % (tr(name), url.split('//')[1]))
         servers.set_active_id(known.get('server') or boox.SERVERS[0][0])
-        email = Gtk.Entry(text=known.get('email', ''), activates_default=True, placeholder_text='E-mail albo telefon konta Boox')
-        code = Gtk.Entry(activates_default=True, placeholder_text='Kod z e-maila lub SMS-a', no_show_all=True)
+        email = Gtk.Entry(text=known.get('email', ''), activates_default=True, placeholder_text=tr('E-mail albo telefon konta Boox'))
+        code = Gtk.Entry(activates_default=True, placeholder_text=tr('Kod z e-maila lub SMS-a'), no_show_all=True)
         fields, busy = box(servers, email, code, vertical=True, spacing=8), Gtk.Spinner(no_show_all=True)
         copy = copier()
         dialog.get_content_area().add(box(box(busy, info, copy, spacing=8), fields, vertical=True, spacing=8, margin=14))
-        dialog.add_button('Anuluj', Gtk.ResponseType.CANCEL)
-        ok = widget(dialog.add_button('Wyślij kod', Gtk.ResponseType.OK), 'primary')
+        dialog.add_button(tr('Anuluj'), Gtk.ResponseType.CANCEL)
+        ok = widget(dialog.add_button(tr('Wyślij kod'), Gtk.ResponseType.OK), 'primary')
         dialog.set_default_response(Gtk.ResponseType.OK)
 
         def status(text, css='dim', working=False, error=None):
@@ -420,8 +427,8 @@ class Window(Gtk.ApplicationWindow):
             server, who, digits = servers.get_active_id(), email.get_text().strip(), code.get_text().strip()
             asking = not code.get_visible()
             if not who or not asking and not digits:
-                return status('Wpisz e-mail albo telefon.' if asking else 'Wpisz kod z e-maila lub SMS-a.', 'error')
-            status('Wysyłanie kodu…' if asking else 'Logowanie…', working=True)
+                return status(tr('Wpisz e-mail albo telefon.') if asking else tr('Wpisz kod z e-maila lub SMS-a.'), 'error')
+            status(tr('Wysyłanie kodu…') if asking else tr('Logowanie…'), working=True)
 
             def done(_result, error):
                 if self.dialog is not dialog:   # anulowane w trakcie
@@ -430,12 +437,12 @@ class Window(Gtk.ApplicationWindow):
                     status(str(error), 'error', error=error)
                     (email if asking else code).grab_focus()
                 elif asking:
-                    status('Kod wysłany. Wpisz go poniżej.')
+                    status(tr('Kod wysłany. Wpisz go poniżej.'))
                     for w in (servers, email):
                         w.set_sensitive(False)
                     code.show()
                     code.grab_focus()
-                    ok.set_label('Zaloguj i wyślij plik')
+                    ok.set_label(tr('Zaloguj i wyślij plik'))
                 else:
                     self.app.state['boox'] = {'server': server, 'email': who}
                     self.app.touch()
@@ -446,7 +453,7 @@ class Window(Gtk.ApplicationWindow):
         if error and str(error):
             status(str(error), 'error', error=error)
         else:
-            status('Plik trafi na serwer producenta czytnika. Zaloguj się na to samo konto i serwer, co na czytniku.')
+            status(tr('Plik trafi na serwer producenta czytnika. Zaloguj się na to samo konto i serwer, co na czytniku.'))
         dialog.connect('response', respond)
         dialog.show_all()
         self.dialog, self.boox_fields, self.boox_copy = dialog, (email, code, info), copy
@@ -458,8 +465,8 @@ class Window(Gtk.ApplicationWindow):
         self.pages.set_visible_child_name('start')
         self.l_error.set_text(error)
         self.l_error.set_visible(bool(error))
-        self.set_title('Czytnik')
-        self.l_title.set_text('Czytnik')
+        self.set_title(tr('Czytnik'))
+        self.l_title.set_text(tr('Czytnik'))
         self.l_chapter.set_text('')
         self.l_pct.set_text('')
         for b in (self.b_side, self.b_marks, self.b_recent, self.b_boox, self.b_find, self.b_mark):
@@ -476,13 +483,13 @@ class Window(Gtk.ApplicationWindow):
             folder = os.path.dirname(path)
             if folder == home or folder.startswith(home + '/'):
                 folder = '~' + folder[len(home):]
-            text = box(label(d['title']), label(url or (folder if exists else 'Plik niedostępny: ' + path), 'dim'),
+            text = box(label(d['title']), label(url or (folder if exists else tr('Plik niedostępny: ') + path), 'dim'),
                        vertical=True, hexpand=True, spacing=2)
             row = Gtk.ListBoxRow(tooltip_text=url or path)
             row.file = path
             line = box(text, label('%d%%' % round(100 * d.get('pct', 0)), 'dim'), spacing=10)
             if path != self.file:   # bieżący i tak zaraz by wrócił
-                line.pack_start(button('window-close-symbolic', 'Usuń z historii', lambda p=path: self.forget(p)), False, True, 0)
+                line.pack_start(button('window-close-symbolic', tr('Usuń z historii'), lambda p=path: self.forget(p)), False, True, 0)
             row.add(line)
             if not exists and not url:
                 text.set_opacity(.6)
@@ -510,23 +517,23 @@ class Window(Gtk.ApplicationWindow):
         if not marks:
             return remove()
         dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-                                   text='Usunąć z historii razem z zakładkami?',
-                                   secondary_text='Liczba zakładek: %d. Sam plik zostanie na dysku.' % marks)
-        dialog.add_button('Anuluj', Gtk.ResponseType.CANCEL)
-        dialog.add_button('Usuń', Gtk.ResponseType.YES)
+                                   text=tr('Usunąć z historii razem z zakładkami?'),
+                                   secondary_text=tr('Liczba zakładek: %d. Sam plik zostanie na dysku.') % marks)
+        dialog.add_button(tr('Anuluj'), Gtk.ResponseType.CANCEL)
+        dialog.add_button(tr('Usuń'), Gtk.ResponseType.YES)
         dialog.connect('response', lambda d, r: (d.destroy(), r == Gtk.ResponseType.YES and remove()))
         dialog.show()
         self.dialog = dialog
 
     def choose_url(self):
-        dialog = widget(Gtk.Dialog(title='Otwórz adres URL', transient_for=self, modal=True, use_header_bar=0), 'jkk')
+        dialog = widget(Gtk.Dialog(title=tr('Otwórz adres URL'), transient_for=self, modal=True, use_header_bar=0), 'jkk')
         entry = Gtk.Entry(width_chars=56, activates_default=True, placeholder_text='https://…', input_purpose=Gtk.InputPurpose.URL)
         clip = (Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text() or '').strip()
         if remote.is_url(clip) and not re.search(r'\s', clip):
             entry.set_text(clip)
-        dialog.get_content_area().add(box(label('Adres pliku Markdown lub EPUB'), entry, vertical=True, spacing=8, margin=14))
-        dialog.add_button('Anuluj', Gtk.ResponseType.CANCEL)
-        widget(dialog.add_button('Otwórz', Gtk.ResponseType.OK), 'primary')
+        dialog.get_content_area().add(box(label(tr('Adres pliku Markdown lub EPUB')), entry, vertical=True, spacing=8, margin=14))
+        dialog.add_button(tr('Anuluj'), Gtk.ResponseType.CANCEL)
+        widget(dialog.add_button(tr('Otwórz'), Gtk.ResponseType.OK), 'primary')
         dialog.set_default_response(Gtk.ResponseType.OK)
 
         def done(d, response):
@@ -540,9 +547,9 @@ class Window(Gtk.ApplicationWindow):
         self.dialog, self.address = dialog, entry
 
     def choose(self):
-        dialog = Gtk.FileChooserNative(title='Otwórz', transient_for=self, action=Gtk.FileChooserAction.OPEN, modal=True)
+        dialog = Gtk.FileChooserNative(title=tr('Otwórz'), transient_for=self, action=Gtk.FileChooserAction.OPEN, modal=True)
         f = Gtk.FileFilter()
-        f.set_name('Markdown i EPUB')
+        f.set_name(tr('Markdown i EPUB'))
         for e in EXTENSIONS:
             f.add_pattern('*' + e)
             f.add_pattern('*' + e.upper())
@@ -568,14 +575,14 @@ class Window(Gtk.ApplicationWindow):
         kind = EXTENSIONS.get(os.path.splitext(path)[1].lower())
         try:
             if not kind:
-                raise ValueError('Nieobsługiwany format. Czytnik otwiera pliki .md i .epub.')
+                raise ValueError(tr('Nieobsługiwany format. Czytnik otwiera pliki .md i .epub.'))
             if not self.web:
                 self._webview()  # proces WebKita startuje równolegle z parsowaniem
             doc = kind(path)
         except FileNotFoundError:
-            return self._failed('%s\nPlik nie istnieje.' % path)
+            return self._failed(path + '\n' + tr('Plik nie istnieje.'))
         except PermissionError:
-            return self._failed('%s\nBrak uprawnień do odczytu pliku.' % path)
+            return self._failed(path + '\n' + tr('Brak uprawnień do odczytu pliku.'))
         except (OSError, ValueError) as e:
             return self._failed('%s\n%s' % (path, getattr(e, 'strerror', None) or e))
         self._drop_doc()
@@ -637,7 +644,7 @@ class Window(Gtk.ApplicationWindow):
         self.web.connect('button-press-event', self._pressed)
         self.web.connect('scroll-event', self._scrolled)
         self.web.connect('web-process-terminated',
-                         lambda *_a: self.show_start('Widok dokumentu nieoczekiwanie się zakończył. Otwórz plik ponownie.'))
+                         lambda *_a: self.show_start(tr('Widok dokumentu nieoczekiwanie się zakończył. Otwórz plik ponownie.')))
         self.view.add(self.web)
         self.web.show()
 
@@ -666,8 +673,8 @@ class Window(Gtk.ApplicationWindow):
         index = {c: n for n, c in enumerate(chapters)}
         self.urls = [to_url(self.host, c) for c in chapters]
         self.page = to_url(self.host, '') if frames else self.urls[0]
-        book = {'column': self.app.column, 'parts': self.urls, 'sizes': self.doc.sizes, 'frames': frames, 'start': {**target, 'n': index[path]},
-                'toc': [[index[e[2]], e[3]] for e in self.doc.toc]}
+        book = {'column': self.app.column, 'picked': tr('[zaznaczony tekst]'), 'parts': self.urls, 'sizes': self.doc.sizes, 'frames': frames,
+                'start': {**target, 'n': index[path]}, 'toc': [[index[e[2]], e[3]] for e in self.doc.toc]}
         self.content.remove_all_scripts()
         self.content.add_script(WK.UserScript(self.app.page_js.replace('__BOOK__', json.dumps(book), 1),
                                               WK.UserContentInjectedFrames.ALL_FRAMES, WK.UserScriptInjectionTime.END, None, None))
@@ -687,7 +694,7 @@ class Window(Gtk.ApplicationWindow):
         elif 'mark' in msg:
             self._add_mark(self._with_path(msg['mark']))
         elif 'lookup' in msg:
-            Gtk.show_uri_on_window(self, LOOKUP[msg['lookup']][2] + quote_plus(msg['text']), Gdk.CURRENT_TIME)
+            Gtk.show_uri_on_window(self, tr(LOOKUP[msg['lookup']][2]) + quote_plus(msg['text']), Gdk.CURRENT_TIME)
         elif 'ask' in msg:
             self._ask(**msg['ask'])
         elif 'note' in msg:
@@ -713,10 +720,10 @@ class Window(Gtk.ApplicationWindow):
             if depth < level:
                 chapter.insert(0, name)
                 level = depth
-        head = (('Tytuł', self.doc.title), ('Autor', self.doc.author), ('Rozdział', ' › '.join(chapter)),
-                ('Zaznaczony tekst', '\n' + text), ('Cały przypis', '\n' + note if note else ''), ('Otoczenie', '\n' + around))
+        head = ((tr('Tytuł'), self.doc.title), (tr('Autor'), self.doc.author), (tr('Rozdział'), ' › '.join(chapter)),
+                (tr('Zaznaczony tekst'), '\n' + text), (tr('Cały przypis'), '\n' + note if note else ''), (tr('Otoczenie'), '\n' + around))
         context = '\n'.join('%s:%s%s' % (k, '' if v[0] == '\n' else ' ', v) for k, v in head if v)
-        Gtk.show_uri_on_window(self, 'ai:/new?prompt=%s&context=%s' % (quote('Wyjaśnij zaznaczony tekst.', safe=''), quote(context, safe='')),
+        Gtk.show_uri_on_window(self, 'ai:/new?prompt=%s&context=%s' % (quote(tr('Wyjaśnij zaznaczony tekst.'), safe=''), quote(context, safe='')),
                                Gdk.CURRENT_TIME)
 
     def _with_path(self, pos):
@@ -740,7 +747,7 @@ class Window(Gtk.ApplicationWindow):
         here = bool(self._here())
         toggle_class(self.b_mark, 'on', here)
         self.b_mark.get_image().set_from_icon_name('jkk-bookmark-%s-symbolic' % ('on' if here else 'add'), Gtk.IconSize.MENU)
-        self.b_mark.set_tooltip_text('Usuń zakładkę (Ctrl+D)' if here else 'Dodaj zakładkę (Ctrl+D)')
+        self.b_mark.set_tooltip_text(tr('Usuń zakładkę (Ctrl+D)') if here else tr('Dodaj zakładkę (Ctrl+D)'))
         row = self.toc.get_row_at_index(self.current) if self.current >= 0 else None
         if row and row is not self.toc.get_selected_row():
             self.toc.select_row(row)
@@ -797,14 +804,14 @@ class Window(Gtk.ApplicationWindow):
     def _show_context(self, x, y, selected, link=''):
         rows = []
         if selected:
-            rows += [('Kopiuj', 'edit-copy-symbolic', lambda: self.web.execute_editing_command('Copy')),
-                     ('Zakładka w tym miejscu', 'jkk-bookmark-add-symbolic', lambda: self._js('jkk.markSelection()'))]
+            rows += [(tr('Kopiuj'), 'edit-copy-symbolic', lambda: self.web.execute_editing_command('Copy')),
+                     (tr('Zakładka w tym miejscu'), 'jkk-bookmark-add-symbolic', lambda: self._js('jkk.markSelection()'))]
             if Gio.AppInfo.get_default_for_uri_scheme('ai'):
-                rows.append(('Zapytaj AI', 'jkk-ai-symbolic', lambda: self._js('jkk.ask()')))
-            rows += [('Wyszukaj w ' + name, icon, lambda n=n: self._js('jkk.lookup(%d)' % n))
+                rows.append((tr('Zapytaj AI'), 'jkk-ai-symbolic', lambda: self._js('jkk.ask()')))
+            rows += [(tr(name), icon, lambda n=n: self._js('jkk.lookup(%d)' % n))
                      for n, (name, icon, _url) in enumerate(LOOKUP)]
         if link and not link.startswith('reader:'):
-            rows.append(('Kopiuj adres odnośnika', 'edit-copy-symbolic',
+            rows.append((tr('Kopiuj adres odnośnika'), 'edit-copy-symbolic',
                          lambda: Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(link, -1)))
         self._hide_context()
         if not rows:
@@ -1000,8 +1007,8 @@ class Window(Gtk.ApplicationWindow):
             for m in d['marks'] if shown else ():
                 row = Gtk.ListBoxRow(tooltip_text=m['text'])
                 row.file, row.mark = path, m
-                row.add(box(box(label(m['text'] or '(obraz)'), label(m['chapter'], 'dim'), vertical=True, hexpand=True),
-                            button('window-close-symbolic', 'Usuń zakładkę',
+                row.add(box(box(label(m['text'] or tr('(obraz)')), label(m['chapter'], 'dim'), vertical=True, hexpand=True),
+                            button('window-close-symbolic', tr('Usuń zakładkę'),
                                    lambda marks=d['marks'], m=m: (marks.remove(m), self.app.marks_changed())), margin_start=20))
                 self.marks.add(row)
         self.marks.show_all()
@@ -1098,8 +1105,8 @@ class Window(Gtk.ApplicationWindow):
         grid = Gtk.Grid(row_spacing=7, column_spacing=24, margin=20)
         for n, (keys, text, _name) in enumerate(self.KEYS):
             grid.attach(label(Gtk.accelerator_get_label(*Gtk.accelerator_parse(keys.split()[0])), 'dim'), 0, n, 1, 1)
-            grid.attach(label(text), 1, n, 1, 1)
-        win = widget(Gtk.Window(title='Skróty klawiszowe', transient_for=self, resizable=False, destroy_with_parent=True,
+            grid.attach(label(tr(text)), 1, n, 1, 1)
+        win = widget(Gtk.Window(title=tr('Skróty klawiszowe'), transient_for=self, resizable=False, destroy_with_parent=True,
                                 type_hint=Gdk.WindowTypeHint.DIALOG), 'jkk')
         win.connect('key-press-event', lambda w, e: e.keyval in (Gdk.KEY_Escape, Gdk.KEY_F1) and (w.destroy() or True))
         win.add(grid)
@@ -1124,6 +1131,8 @@ class Reader(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         self.state = state.load()
+        texts.use(self.state.get('lang'))
+        GLib.set_application_name(tr('Czytnik'))
         self.zoom, self.font = self.state.get('zoom', 1), self.state.get('font', '')
         self.column = self.state.get('column', 1)
         self.theme = self.state.get('theme')
@@ -1210,7 +1219,7 @@ class Reader(Gtk.Application):
         if same:
             return self.open_path(same.file, same, frag)
         win = next((w for w in [window, *windows] if w and not w.doc and not w.loading), None) or Window(self)
-        win.show_start('Pobieranie: ' + url)
+        win.show_start(tr('Pobieranie: ') + url)
 
         def done(path, error):
             win.loading = None
@@ -1220,7 +1229,7 @@ class Reader(Gtk.Application):
             if opened.doc:
                 opened.record['url'] = url
                 self.touch()
-        win.loading = remote.fetch(url, done)
+        win.loading, win.pending = remote.fetch(url, done), (url, frag)
         win.present()
         return win
 
@@ -1235,7 +1244,7 @@ class Reader(Gtk.Application):
             doc = self.docs[host]
             mime, data = doc.read('/' + path if doc.kind == 'md' else path)
         except Exception as e:  # treść dokumentu jest niezaufana; brak zasobu nie może wywrócić programu
-            return request.finish_error(GLib.Error('Brak zasobu: %s' % e))
+            return request.finish_error(GLib.Error(tr('Brak zasobu: %s') % e))
         response = WK.URISchemeResponse.new(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(data)), len(data))
         response.set_content_type(mime)
         headers = Soup.MessageHeaders.new(Soup.MessageHeadersType.RESPONSE)
@@ -1265,6 +1274,38 @@ class Reader(Gtk.Application):
         self.theme = self.state['theme'] = name
         self._apply_theme()
         self.touch()
+
+    def set_language(self, name):
+        """Okna otwierają się na nowo w tym samym miejscu; teksty są wpisane w widżety przy ich tworzeniu."""
+        self.state['lang'] = name
+        self.touch()
+        old = texts.lang
+        texts.use(name)
+
+        def reopen():   # dopiero po obsłużeniu kliknięcia, bo menu znika razem z oknem
+            for w in reversed(self.get_windows()):      # od najdawniej używanego, więc bieżące zostaje na wierzchu
+                if not isinstance(w, Window):
+                    continue
+                path, pending, back, forward = w.file, w.loading and w.pending, w.back, w.forward
+                place = w.get_position()
+                w._closing()
+                new = Window(self)
+                new.move(*place)
+                if path:
+                    new.open(path)
+                    new.back, new.forward = back, forward
+                else:
+                    new.show_start()
+                if pending:
+                    self.open_url(pending[0], new, pending[1])
+                new.present()
+                w.destroy()
+        if texts.lang != old:
+            GLib.idle_add(reopen)
+        else:
+            for w in self.get_windows():
+                if isinstance(w, Window) and w.popover.get_visible():
+                    w._fill_menu()
 
     def set_font(self, name):
         self.font = self.state['font'] = name
@@ -1312,11 +1353,10 @@ class Reader(Gtk.Application):
             try:
                 state.save(self.state)
             except OSError as e:
-                print('jkk-reader: nie udało się zapisać stanu: %s' % e, file=sys.stderr)
+                print(tr('jkk-reader: nie udało się zapisać stanu: %s') % e, file=sys.stderr)
         return False
 
 
 def main(argv):
     GLib.set_prgname('jkk-reader')
-    GLib.set_application_name('Czytnik')
     return Reader().run(argv)

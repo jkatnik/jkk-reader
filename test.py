@@ -1,13 +1,17 @@
 #!/usr/bin/python3
 """Dokumenty i stan, bez okien: ./test.py"""
+import ast
+import glob
 import io
 import os
+import re
 import tempfile
 import zipfile
 
-from reader import state
-from reader.epub import Epub
-from reader.md import Markdown, from_url, render, to_url
+os.environ.update(LC_ALL='pl_PL.UTF-8', LANGUAGE='pl')     # testy czytają polskie komunikaty
+from reader import state, texts  # noqa: E402
+from reader.epub import Epub  # noqa: E402
+from reader.md import Markdown, from_url, render, to_url  # noqa: E402
 
 CONTAINER = '<container><rootfiles><rootfile full-path="O/c.opf"/></rootfiles></container>'
 NCX = ('<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint><navLabel><text>Jeden</text></navLabel>'
@@ -142,6 +146,52 @@ def test_boox_account():
         except boox.Error:
             continue
         raise AssertionError(bad)
+
+
+
+def test_language():
+    env = {k: os.environ[k] for k in ('LC_ALL', 'LANGUAGE')}
+    try:
+        for locale, languages, want in (('pl_PL.UTF-8', '', 'pl'), ('en_US.UTF-8', '', 'en'), ('de_DE.UTF-8', '', 'en'), ('C', '', 'en'),
+                                        ('en_US.UTF-8', 'pl', 'pl'), ('de_DE.UTF-8', 'de:pl:en', 'pl'), ('pl_PL.UTF-8', 'en_US', 'en')):
+            os.environ.update(LC_ALL=locale, LANGUAGE=languages)
+            texts.use(None)
+            assert texts.lang == want, (locale, languages, texts.lang)
+        texts.use('pl')
+        assert texts.tr('Kopiuj') == 'Kopiuj'
+        texts.use('en')
+        assert texts.tr('Kopiuj') == 'Copy' and texts.tr('nieznany') == 'nieznany'
+    finally:
+        os.environ.update(env)
+        texts.use(None)
+
+
+def test_translations():
+    """Każdy tekst z kodu ma tłumaczenie z tymi samymi wstawkami, a słownik nie ma zbędnych."""
+    polish = re.compile('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„]')
+    allowed = {'ąęłżŚ'}     # próbka znaków dla listy czcionek
+    used = set()
+    for path in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reader', '*.py')):
+        if path.endswith('texts.py'):
+            continue
+        with open(path, encoding='utf-8') as f:
+            tree = ast.parse(f.read())
+        docs = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef))
+                and n.body and isinstance(n.body[0], ast.Expr)}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+                used.add(n.value)
+                assert n.value in texts.EN or n.value in allowed or not polish.search(n.value), (path, n.lineno, n.value)
+            if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'tr' and isinstance(n.args[0], ast.Constant):
+                assert n.args[0].value in texts.EN, (path, n.lineno, n.args[0].value)
+    from reader import app, boox
+    tables = ([t['name'] for t in app.THEMES.values()] + [k[1] for k in app.Window.KEYS] + [t for name, _i, url in app.LOOKUP for t in (name, url)]
+              + [name for _u, name in boox.SERVERS] + list(boox.REASONS.values()))
+    assert set(tables) <= set(texts.EN), set(tables) - set(texts.EN)
+    assert set(texts.EN) <= used, set(texts.EN) - used
+    for pl, en in texts.EN.items():
+        assert re.findall('%.', pl) == re.findall('%.', en) and not polish.search(en.replace('„', '')), (pl, en)
+        assert (pl[-1:] in ' …') == (en[-1:] in ' …'), (pl, en)
 
 
 if __name__ == '__main__':

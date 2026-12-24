@@ -3,9 +3,16 @@
 # uruchomiony przez curl | bash pobiera go do ~/.local/share/jkk-reader.
 set -euo pipefail
 
+# say POLSKI ANGIELSKI: komunikat w języku systemu
+language=${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}
+say() { if [[ $language == pl* ]]; then echo "$1"; else echo "$2"; fi; }
+
 usage='install.sh            instaluje dla bieżącego użytkownika, bez zmiany programów domyślnych
 install.sh --default  dodatkowo ustawia czytnik jako domyślny dla Markdown i EPUB
 install.sh --remove   usuwa program; historia i zakładki zostają w ~/.local/state/jkk-reader'
+usage_en='install.sh            installs for the current user, default programs stay unchanged
+install.sh --default  also makes the reader the default program for Markdown and EPUB
+install.sh --remove   removes the program; history and bookmarks stay in ~/.local/state/jkk-reader'
 archive=https://github.com/jkatnik/jkk-reader/archive/refs/heads/main.tar.gz
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 app=$data/jkk-reader
@@ -35,7 +42,7 @@ download() {
   tmp=$(mktemp -d "$data/jkk-reader.XXXXXX")
   if ! curl -fsSL "$archive" | tar -xz -C "$tmp" --strip-components=1 || [[ ! -f $tmp/reader/app.py ]]; then
     rm -rf "$tmp"
-    echo "Nie udało się pobrać programu: $archive" >&2
+    say "Nie udało się pobrać programu: $archive" "Could not download the program: $archive" >&2
     exit 1
   fi
   drop_copy
@@ -46,12 +53,13 @@ download() {
 # Całość w funkcji: przerwane pobieranie przez curl | bash niczego nie uruchomi.
 main() {
   case ${1:-} in
-    --remove) rm -f "$bin" "$desktop" "$icon"; drop_copy; refresh; echo "Usunięto."; exit ;;
+    --remove) rm -f "$bin" "$desktop" "$icon"; drop_copy; refresh; say "Usunięto." "Removed."; exit ;;
     ''|--default) ;;
-    *) echo "$usage"; exit 1 ;;
+    *) say "$usage" "$usage_en"; exit 1 ;;
   esac
 
-  /usr/bin/python3 - <<'PY' || { echo "Brakuje zależności: sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 libmd4c0"; exit 1; }
+  local packages='sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 libmd4c0'
+  /usr/bin/python3 - <<'PY' || { say "Brakuje zależności: $packages" "Missing dependencies: $packages"; exit 1; }
 import ctypes, gi
 gi.require_version('Gtk', '3.0'); gi.require_version('Soup', '3.0'); gi.require_version('WebKit2', '4.1')
 ctypes.CDLL('libmd4c.so.0')
@@ -80,8 +88,9 @@ PY
     fi
     echo "$t: $(default_app "$t")"
   done
-  echo "Zainstalowano: $bin"
-  [[ :$PATH: == *:$HOME/.local/bin:* ]] || echo "Polecenie jkk-reader zadziała w terminalu po ponownym zalogowaniu; w menu program jest od razu."
+  say "Zainstalowano: $bin" "Installed: $bin"
+  [[ :$PATH: == *:$HOME/.local/bin:* ]] || say "Polecenie jkk-reader zadziała w terminalu po ponownym zalogowaniu; w menu program jest od razu." \
+    "The jkk-reader command will work in the terminal after you log in again; the program is in the menu right away."
 }
 
 main "$@"

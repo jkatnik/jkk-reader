@@ -8,6 +8,8 @@ import gi
 gi.require_version('Soup', '3.0')
 from gi.repository import Gio, GLib, Soup  # noqa: E402
 
+from .texts import tr  # noqa: E402
+
 CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'jkk-reader')
 LIMIT = 200 * 2 ** 20
 
@@ -29,11 +31,11 @@ def local_path(url, mime, data):
     if data[:4] == b'PK\3\4':
         ext = '.epub'
     elif mime == 'text/html' or re.match(rb'\s*<(!doctype html|html)', data[:200], re.I):
-        raise ValueError('Pod tym adresem jest strona WWW, a nie plik Markdown lub EPUB.')
+        raise ValueError(tr('Pod tym adresem jest strona WWW, a nie plik Markdown lub EPUB.'))
     elif known in ('.md', '.markdown') or (mime or '').startswith('text/'):
         ext = '.md'
     else:
-        raise ValueError('Pod tym adresem nie ma pliku Markdown ani EPUB.')
+        raise ValueError(tr('Pod tym adresem nie ma pliku Markdown ani EPUB.'))
     if known not in (('.epub',) if ext == '.epub' else ('.md', '.markdown')):
         name = (name or 'dokument') + ext
     return os.path.join(CACHE, hashlib.sha256(url.encode()).hexdigest()[:16], name)
@@ -53,7 +55,7 @@ def fetch(url, done):
     except TypeError:   # konstruktor zwrócił NULL
         message = None
     if not message:
-        GLib.idle_add(lambda: done(None, 'Nieprawidłowy adres.') and False)
+        GLib.idle_add(lambda: done(None, tr('Nieprawidłowy adres.')) and False)
         return cancel
 
     def chunk(_m, n):
@@ -68,7 +70,7 @@ def fetch(url, done):
             data = s.send_and_read_finish(result).get_data() or b''
             status = message.get_status()
             if status != 200:
-                raise ValueError('Serwer odpowiedział: %d %s' % (int(status), message.get_reason_phrase() or ''))
+                raise ValueError(tr('Serwer odpowiedział: %d %s') % (int(status), message.get_reason_phrase() or ''))
             path = local_path(url, message.get_response_headers().get_content_type()[0], data)
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             with open(path + '.tmp', 'wb') as f:
@@ -76,9 +78,9 @@ def fetch(url, done):
             os.replace(path + '.tmp', path)
         except GLib.Error as e:
             if size > LIMIT:
-                done(None, 'Plik jest za duży.')
+                done(None, tr('Plik jest za duży.'))
             elif not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
-                done(None, 'Nie udało się pobrać: %s' % e.message)
+                done(None, tr('Nie udało się pobrać: %s') % e.message)
         except (OSError, ValueError) as e:
             done(None, str(e))
         else:

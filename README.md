@@ -1,102 +1,105 @@
 # jkk-reader
 
-Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
+[Polska wersja](README.pl.md)
 
-![Okno czytnika: spis treści z lewej, obok tekst książki z ilustracją i menu na zaznaczonym słowie](docs/zrzut.png)
+A fast, compact reader for Markdown and EPUB files. Read-only.
 
-- książka jako jeden ciągły tekst, bez przełączania rozdziałów
-- delikatne podświetlenie wiersza pod kursorem
-- spis treści, wyszukiwanie w całym dokumencie
-- zakładki ze wszystkich dokumentów, pogrupowane po tytułach
-- przypisy w dymku, bez skakania po książce
-- historia z powrotem do ostatniego miejsca czytania
-- szerokość kolumny i panelu bocznego zmieniana przeciąganiem brzegu
-- otwieranie plików spod adresu URL, także ze stron plików w GitHub i GitLab
-- wysyłanie otwartego pliku na czytnik Boox przez internet
-- motywy jasny, ciemny i sepia, wybór kroju i rozmiaru czcionki (menu)
-- skrypty w dokumentach nie działają, a dokumenty nie mają dostępu do sieci, więc zdalne obrazy się nie pokażą
+![Reader window: contents on the left, book text with an illustration and a menu on the selected word](docs/screenshot.png)
 
-## Instalacja
+- a whole book as one continuous text, no switching between chapters
+- subtle highlight of the line under the pointer
+- table of contents, search in the whole document
+- bookmarks from all documents, grouped by title
+- footnotes in a bubble, without jumping around the book
+- history that returns to the last reading place
+- column and side panel width changed by dragging the edge
+- opening files from a URL, including GitHub and GitLab file pages
+- sending the open file to a Boox e-reader over the internet
+- light, dark and sepia themes, choice of font and font size (menu)
+- interface in English and Polish: follows the system, can be changed in the menu
+- scripts in documents do not run and documents have no network access, so remote images are not shown
+
+## Installation
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash
 ```
 
-Instaluje dla bieżącego użytkownika, bez `sudo`: program trafia do `~/.local/share/jkk-reader`, do menu i do „Otwórz za pomocą”. To samo polecenie aktualizuje program do najnowszej wersji. Opcje podaje się po `bash -s --`:
+Installs for the current user, without `sudo`: the program goes to `~/.local/share/jkk-reader`, to the menu and to “Open with”. The same command updates the program to the latest version. Options go after `bash -s --`:
 
 ```bash
-# dodatkowo jako program domyślny dla .md i .epub
+# also make it the default program for .md and .epub
 curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash -s -- --default
 
-# usunięcie programu; historia i zakładki zostają
+# remove the program; history and bookmarks stay
 curl -fsSL https://raw.githubusercontent.com/jkatnik/jkk-reader/main/install.sh | bash -s -- --remove
 ```
 
-Skrypt można najpierw przeczytać: [install.sh](install.sh). Można też zainstalować z kopii repozytorium; program działa wtedy wprost z niej:
+You can read the script first: [install.sh](install.sh). You can also install from a copy of the repository; the program then runs directly from it:
 
 ```bash
 git clone https://github.com/jkatnik/jkk-reader.git && cd jkk-reader && ./install.sh
 ```
 
-Wymaga pakietów, które są w standardowym Linux Mint 22 Cinnamon: Python 3 z PyGObject, GTK 3, WebKitGTK 4.1, libmd4c. Instalator sprawdza ich obecność.
+Requires packages that come with a standard Linux Mint 22 Cinnamon: Python 3 with PyGObject, GTK 3, WebKitGTK 4.1, libmd4c. The installer checks for them.
 
-## Uruchamianie
+## Usage
 
 ```bash
-jkk-reader książka.epub notatki.md
+jkk-reader book.epub notes.md
 jkk-reader https://example.com/README.md
-jkk-reader              # ostatnio czytane
+jkk-reader              # recently read
 ```
 
-## Skróty
+## Shortcuts
 
-| Klawisz | Działanie |
+| Key | Action |
 |---|---|
-| Ctrl+O | otwórz plik |
-| Ctrl+L | otwórz adres URL |
-| Ctrl+H | historia |
-| F9 | spis treści |
-| Ctrl+B | lista zakładek |
-| Ctrl+D | dodaj lub usuń zakładkę |
-| prawy przycisk na zaznaczeniu | kopiuj, zakładka, zapytaj AI, szukaj w Google, Wikipedii, YouTube, Google Maps |
-| Spacja, Page Down, Page Up | przewijanie całej książki |
-| Ctrl+Page Down, Ctrl+Page Up | następna, poprzednia pozycja spisu treści |
-| Alt+Lewo, Alt+Prawo lub boczne przyciski myszy | wstecz, dalej |
-| Ctrl+F, F3, Shift+F3 | znajdź, następne, poprzednie |
-| Ctrl+plus, Ctrl+minus, Ctrl+0, Ctrl+kółko myszy | rozmiar czcionki: większy, mniejszy, domyślny |
-| Ctrl+[, Ctrl+] lub przeciągnięcie brzegu | węższa, szersza kolumna; dwuklik na brzegu przywraca domyślną |
-| Ctrl+T | zmień motyw |
-| F11 | pełny ekran |
-| F1 | lista skrótów |
-| Esc, Ctrl+W | zamknij panel, zamknij okno |
+| Ctrl+O | open file |
+| Ctrl+L | open URL |
+| Ctrl+H | history |
+| F9 | table of contents |
+| Ctrl+B | bookmark list |
+| Ctrl+D | add or remove bookmark |
+| right button on a selection | copy, bookmark, ask AI, search Google, Wikipedia, YouTube, Google Maps |
+| Space, Page Down, Page Up | scroll through the whole book |
+| Ctrl+Page Down, Ctrl+Page Up | next, previous contents entry |
+| Alt+Left, Alt+Right or side mouse buttons | back, forward |
+| Ctrl+F, F3, Shift+F3 | find, next, previous |
+| Ctrl+plus, Ctrl+minus, Ctrl+0, Ctrl+mouse wheel | font size: larger, smaller, default |
+| Ctrl+[, Ctrl+] or dragging the edge | narrower, wider column; double-click on the edge resets it |
+| Ctrl+T | change theme |
+| F11 | full screen |
+| F1 | list of shortcuts |
+| Esc, Ctrl+W | close panel, close window |
 
-## Zapytaj AI
+## Ask AI
 
-Prawy przycisk na zaznaczeniu → „Zapytaj AI” otwiera domyślnego asystenta z gotowym pytaniem o wyjaśnienie. Dołącza tytuł, autora, rozdział, zaznaczenie i do 1000 znaków tekstu przed nim i po nim. Nic nie wysyła się samo: pytanie można zmienić, a zatwierdza się je w oknie asystenta.
+Right button on a selection → “Ask AI” opens the default assistant with a ready question asking for an explanation. It includes the title, author, chapter, the selection and up to 1000 characters of text before and after it. Nothing is sent on its own: you can change the question, and you confirm it in the assistant’s window.
 
-Pozycja jest w menu tylko wtedy, gdy w systemie jest program obsługujący adresy `ai:` (`xdg-mime query default x-scheme-handler/ai`).
+The item is in the menu only when the system has a program that handles `ai:` addresses (`xdg-mime query default x-scheme-handler/ai`).
 
-## Wysyłanie na Boox
+## Sending to Boox
 
-Ikonka „Wyślij na Boox” na pasku wysyła otwarty EPUB przez usługę send2boox; na czytniku książka pojawia się w „Push”. Plik Markdown idzie jako tekst `.txt`, bez obrazów. Za pierwszym razem trzeba podać e-mail albo telefon konta Boox i kod, który przyjdzie. Czytnik musi być zalogowany na to samo konto, na tym samym serwerze.
+The “Send to Boox” icon in the toolbar sends the open EPUB through the send2boox service; on the device the book shows up under “Push”. A Markdown file is sent as `.txt`, without images. The first time, enter the email or phone number of your Boox account and the code you receive. The device must be signed in to the same account, on the same server.
 
-- Plik trafia na serwery producenta czytnika. Limit to 200 MB.
-- Token logowania jest w systemowym pęku kluczy (wpis „Czytnik: konto Boox”); usunięcie wpisu wylogowuje. Potrzebny jest pakiet `gir1.2-secret-1`.
-- API jest nieoficjalne, więc producent może je zmienić. Opisały je projekty [onyx-send2boox](https://github.com/hrw/onyx-send2boox) i [my-boox](https://github.com/Tormen/my-boox).
+- The file goes to the device maker’s servers. The limit is 200 MB.
+- The login token is kept in the system keyring (the “Reader: Boox account” entry); removing the entry signs you out. The `gir1.2-secret-1` package is needed.
+- The API is unofficial, so the maker may change it. It was described by the [onyx-send2boox](https://github.com/hrw/onyx-send2boox) and [my-boox](https://github.com/Tormen/my-boox) projects.
 
-## Dane
+## Data
 
-Historia, zakładki i ustawienia: `~/.local/state/jkk-reader/state.json`. Kopie dokumentów z sieci: `~/.cache/jkk-reader/`.
+History, bookmarks and settings: `~/.local/state/jkk-reader/state.json`. Copies of documents from the web: `~/.cache/jkk-reader/`.
 
-## Testy
+## Tests
 
 ```bash
-./test.py      # dokumenty i stan
-./test_ui.py   # prawdziwe okna, ok. 5 s
+./test.py      # documents, state, translations
+./test_ui.py   # real windows, about 8 s
 ```
 
-## Licencja
+## License
 
 Copyright © 2026 Jarosław Kątnik
 
-[GNU GPL w wersji 3](LICENSE) (`GPL-3.0-only`): programu wolno używać, zmieniać go i rozpowszechniać w dowolnym celu, a kto rozpowszechnia zmienioną wersję, udostępnia jej źródła na tej samej licencji. Program jest bez gwarancji.
+[GNU GPL version 3](LICENSE) (`GPL-3.0-only`): you may use, change and distribute the program for any purpose, and whoever distributes a changed version makes its source available under the same license. The program comes with no warranty.

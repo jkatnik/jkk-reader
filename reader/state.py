@@ -4,6 +4,8 @@ import os
 import sys
 import time
 
+from .texts import tr
+
 PATH = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'),
                     'jkk-reader', 'state.json')
 
@@ -20,13 +22,13 @@ def load(path=PATH):
             data = json.load(f)
         if valid(data):
             return data
-        raise ValueError('nieznany układ danych')
+        raise ValueError(tr('nieznany układ danych'))
     except FileNotFoundError:
         pass
     except ValueError as e:
         backup = '%s.uszkodzony-%d' % (path, time.time())
         os.replace(path, backup)
-        print('jkk-reader: uszkodzony plik stanu (%s), kopia: %s' % (e, backup), file=sys.stderr)
+        print(tr('jkk-reader: uszkodzony plik stanu (%s), kopia: %s') % (e, backup), file=sys.stderr)
     return {'docs': {}}
 
 

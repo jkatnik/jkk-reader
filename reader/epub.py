@@ -8,6 +8,7 @@ from html.entities import name2codepoint
 from urllib.parse import unquote
 
 from .md import plain
+from .texts import tr
 
 LIMIT = 100 * 1024 * 1024  # rozmiar pojedynczego zasobu po rozpakowaniu (bomby ZIP)
 FONT_OBFUSCATION = ('http://www.idpf.org/2008/embedding', 'http://ns.adobe.com/pdf/enc#RC')
@@ -43,12 +44,12 @@ class Epub:
         try:
             self.zip = zipfile.ZipFile(path)
         except zipfile.BadZipFile:
-            raise ValueError('Plik EPUB jest uszkodzony.') from None
+            raise ValueError(tr('Plik EPUB jest uszkodzony.')) from None
         try:
             self._parse(path)
         except (KeyError, IndexError, ET.ParseError, zipfile.BadZipFile, EOFError, zipfile.zlib.error) as e:
             self.zip.close()
-            raise ValueError('Plik EPUB jest uszkodzony (%s).' % e) from None
+            raise ValueError(tr('Plik EPUB jest uszkodzony (%s).') % e) from None
         except Exception:
             self.zip.close()
             raise
@@ -58,7 +59,7 @@ class Epub:
             enc = ET.fromstring(self._raw('META-INF/encryption.xml'))
             for data in find(enc, 'EncryptedData'):
                 if any(m.get('Algorithm') not in FONT_OBFUSCATION for m in list(data) if tag(m) == 'EncryptionMethod'):
-                    raise ValueError('Książka jest zabezpieczona DRM, nie można jej otworzyć.')
+                    raise ValueError(tr('Książka jest zabezpieczona DRM, nie można jej otworzyć.'))
         opf = find(ET.fromstring(self._raw('META-INF/container.xml')), 'rootfile')[0].get('full-path')
         root = ET.fromstring(xml(self._raw(opf)))
         items = {}
@@ -79,7 +80,7 @@ class Epub:
             if href in names and href not in self.chapters:
                 self.chapters.append(href)
         if not self.chapters:
-            raise ValueError('Książka nie zawiera żadnych rozdziałów.')
+            raise ValueError(tr('Książka nie zawiera żadnych rozdziałów.'))
         self.sizes = [max(1, self.zip.getinfo(c).file_size) for c in self.chapters]
         titles = [label(t) for t in find(root, 'title')]
         self.title = next(filter(None, titles), None) or posixpath.splitext(posixpath.basename(path))[0]
@@ -92,12 +93,12 @@ class Epub:
                     parse(source)
                 except (KeyError, ET.ParseError):
                     self.toc = []  # uszkodzony spis nie blokuje czytania
-        self.toc = self.toc or [(0, 'Rozdział %d' % (i + 1), c, '') for i, c in enumerate(self.chapters)]
+        self.toc = self.toc or [(0, tr('Rozdział %d') % (i + 1), c, '') for i, c in enumerate(self.chapters)]
 
     def _raw(self, name):
         info = self.zip.getinfo(name)
         if info.file_size > LIMIT:
-            raise ValueError('Zasób w książce jest zbyt duży: %s' % name)
+            raise ValueError(tr('Zasób w książce jest zbyt duży: %s') % name)
         return self.zip.read(info)
 
     @staticmethod

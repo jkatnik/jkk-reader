@@ -17,8 +17,9 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlsplit
 
 TMP = tempfile.mkdtemp(prefix='jkk-reader-test-')
 os.environ['XDG_STATE_HOME'] = TMP
+os.environ.update(LC_ALL='pl_PL.UTF-8', LANGUAGE='pl')     # testy czytają polskie teksty
 os.environ['XDG_CACHE_HOME'] = os.path.join(TMP, 'cache')
-from reader import app as A, state  # noqa: E402
+from reader import app as A, state, texts  # noqa: E402
 from test import CONTAINER  # noqa: E402
 
 app = None
@@ -924,7 +925,81 @@ def okno(epub, md):
     assert state.load()['window'] == ''
 
 
-PARTS = {f.__name__: f for f in (ostatnie, panel, wysylka, akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
+def jezyk(epub, md):
+    """Zmiana języka: nowe okna w tym samym miejscu, żadnych polskich tekstów, zapis."""
+    def shown(widget):
+        out = [widget.get_tooltip_text(), widget.get_accessible().get_name()]
+        for get in ('get_label', 'get_text', 'get_placeholder_text', 'get_title'):
+            if hasattr(widget, get) and not isinstance(widget, A.Gtk.ComboBox):
+                out.append(getattr(widget, get)())
+        if isinstance(widget, A.Gtk.Container):
+            widget.forall(lambda c: out.extend(shown(c)))
+        return [t for t in out if t]
+
+    polish = {k for k, v in texts.EN.items() if k != v}
+    clean = lambda widget: not polish & set(shown(widget)) and not [t for t in shown(widget) if re.search('[ąćęłńóśźżŚ]|Kolumna', re.sub(r'[Kk]siążka|Tytuł \d|Środek', '', t))]
+    w, m = opened(epub), opened(md)
+    w.toggle_mark()
+    w.go('O/c3.xhtml', {'id': 'mid'})
+    wait(lambda: w.path == 'O/c3.xhtml', 'trzeci')
+    place = top(w)
+    w.present()
+    w.popover.popup()
+    pause()
+    assert not clean(w) and not clean(w.popover), 'test widzi polskie teksty'
+    next(b for b in w.popover.get_child().get_children()[1].get_children() if b.get_label() == 'English').clicked()
+    wait(lambda: not {w, m} & set(app.get_windows()), 'nowe okna')
+    e, m = (next(x for x in app.get_windows() if x.file == f) for f in (epub, md))
+    wait(lambda: e.ready and e.pos and m.ready and m.pos, 'dokumenty w nowych oknach')
+    assert len(app.get_windows()) == 2 and e.path == 'O/c3.xhtml' and top(e) == place and len(e.back) == 1, (e.pos, place)
+    m.set_title('x'), m.l_title.set_text('x'), clear_rows(m)     # tytuły dokumentów zostają w oryginale
+    assert clean(e) and clean(m), (polish & set(shown(e) + shown(m)), shown(e), shown(m))
+    e.popover.popup()
+    pause()
+    assert clean(e.popover), shown(e.popover)
+    e.popover.popdown()
+    e.show_keys()
+    assert clean(e.keys_window), shown(e.keys_window)
+    e.keys_window.destroy()
+    A.Gio.AppInfo = SimpleNamespace(get_default_for_uri_scheme=lambda _s: True)
+    e._show_context(10, 10, True, 'https://example.invalid/')
+    assert clean(e.context) and 'Ask AI' in shown(e.context), shown(e.context)
+    urls, A.Gtk.show_uri_on_window = [], lambda _w, u, _t: urls.append(u)
+    js(e, '{ const d = %s; d.getSelection().selectAllChildren(d.getElementById("mid")) } 1' % part(2))
+    next(b for b in e.context.get_children() if b.get_label() == 'Search Wikipedia').clicked()
+    wait(lambda: urls, 'wyszukiwanie')
+    assert urls.pop().startswith('https://en.wikipedia.org/')
+    js(e, 'jkk.ask()')
+    query = parse_qs(urlsplit(wait(lambda: urls, 'pytanie')[0]).query)
+    assert query['prompt'] == ['Explain the selected text.'] and query['context'][0].startswith('Title: Książka\nAuthor: '), query
+    e._boox_login()
+    assert clean(e.dialog), shown(e.dialog)
+    e.dialog.response(A.Gtk.ResponseType.CANCEL)
+    e.choose_url()
+    assert clean(e.dialog), shown(e.dialog)
+    e.dialog.response(A.Gtk.ResponseType.CANCEL)
+    stop()
+    assert state.load()['lang'] == 'en'
+    texts.use('pl')
+    code = 'import sys; from reader import app, texts; r = app.Reader(app.Gio.ApplicationFlags.NON_UNIQUE); r.register(None); print(texts.lang)'
+    assert subprocess.check_output([sys.executable, '-c', code], cwd=os.path.dirname(os.path.abspath(__file__)), text=True).strip() == 'en', 'po restarcie'
+    texts.use('en')
+    s = A.Window(app)
+    s.show_start()
+    assert s.get_title() == 'Reader'
+    clear_rows(s)
+    assert clean(s), shown(s)
+    app.set_language('')
+    s = wait(lambda: next((x for x in app.get_windows() if x is not s), None), 'okno startowe po zmianie')
+    assert s.get_title() == 'Czytnik' and texts.lang == 'pl', 'systemowy'
+
+
+def clear_rows(w):
+    for rows in (w.toc, w.recent, w.history):
+        A.clear(rows)
+
+
+PARTS = {f.__name__: f for f in (jezyk, ostatnie, panel, wysylka, akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
 
 if __name__ == '__main__':
     try:

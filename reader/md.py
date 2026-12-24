@@ -5,6 +5,8 @@ import re
 from html import escape, unescape
 from urllib.parse import quote, unquote
 
+from .texts import tr
+
 IMAGES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
           '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp'}
 
@@ -147,7 +149,7 @@ def render(src):
                     TEXT(text), None, None)
     data = fix_tables(src).encode()
     if C.CDLL('libmd4c.so.0').md_parse(data, C.c_uint(len(data)), C.byref(parser), None):
-        raise ValueError('Nie udało się przetworzyć pliku Markdown.')
+        raise ValueError(tr('Nie udało się przetworzyć pliku Markdown.'))
     return ''.join(out), heads
 
 

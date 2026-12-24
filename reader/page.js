@@ -5,7 +5,7 @@
 (() => {
   if (self !== top) return top.jkk?.attach(self);
 
-  const BOOK = __BOOK__;       // {parts: [url], sizes: [bajty], toc: [[część, id]], start: cel, column: szerokość, frames: bool}
+  const BOOK = __BOOK__;       // {parts: [url], sizes: [bajty], toc: [[część, id]], start: cel, column: szerokość, frames: bool, picked: tekst}
   const EDGE = 12;
   const NEAR = 3;              // tyle części po obu stronach jest wczytanych zawsze...
   const BUDGET = 3e6;          // ...a dalsze w tle, dopóki książka mieści się w tylu bajtach HTML
@@ -485,7 +485,7 @@
     post({ask: {
       text: cut(note ? s.text : tidy(picked), 8000), note: cut(note, 1000), toc: section({n: p.n}, box.bottom + shift(p)),
       around: tidy((before.length > 1000 ? '…' + before.slice(-1000) : before) +
-                   (picked.length > 200 ? ' [zaznaczony tekst] ' : picked) + cut(after, 1000)),
+                   (picked.length > 200 ? ` ${BOOK.picked} ` : picked) + cut(after, 1000)),
     }});
   }
 
