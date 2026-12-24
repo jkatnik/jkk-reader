@@ -149,6 +149,8 @@ class Window(Gtk.ApplicationWindow):
         self.b_find = button('edit-find-symbolic', 'Znajdź (Ctrl+F)', self.find_open)
         self.b_marks = button('jkk-bookmarks-symbolic', 'Lista zakładek (Ctrl+B)', self.toggle_marks)
         self.b_mark = button('jkk-bookmark-add-symbolic', 'Dodaj zakładkę (Ctrl+D)', self.toggle_mark)
+        self.b_recent = button('document-open-recent-symbolic', 'Historia (Ctrl+H)', self.toggle_recent)
+        self.b_boox = button('document-send-symbolic', 'Wyślij na Boox', self.send_boox)
         menu = widget(Gtk.MenuButton(image=Gtk.Image.new_from_icon_name('open-menu-symbolic', Gtk.IconSize.MENU)),
                       'flat-btn', tooltip_text='Menu', valign=Gtk.Align.CENTER)
         menu.get_accessible().set_name('Menu')
@@ -157,13 +159,15 @@ class Window(Gtk.ApplicationWindow):
         self.popover.connect('show', lambda _p: self._fill_menu())
         self.popover.connect('hide', lambda _p: self._preview(None))
         menu.set_popover(self.popover)
-        self.l_title, self.l_chapter, self.l_pct = label('Czytnik', 'title'), label('', 'dim'), label('', 'dim')
+        self.l_title, self.l_chapter, self.l_pct = label('Czytnik', 'title'), label('', 'dim'), label('', 'dim', ellipsize=Pango.EllipsizeMode.NONE)
         bar = Gtk.HeaderBar(show_close_button=True, has_subtitle=False, spacing=4,
                             decoration_layout=':minimize,maximize,close',
-                            custom_title=box(self.l_title, self.l_chapter, spacing=10))
-        bar.pack_start(self.b_side)
-        bar.pack_start(self.b_marks)
-        for w in (menu, self.b_mark, self.b_find, self.l_pct):
+                            custom_title=box(self.l_title, self.l_chapter, self.l_pct, spacing=10))
+        for w in (self.b_side, self.b_marks, self.b_recent, Gtk.Separator(orientation=Gtk.Orientation.VERTICAL),
+                  button('document-open-symbolic', 'Otwórz (Ctrl+O)', self.choose),
+                  button('jkk-link-symbolic', 'Otwórz adres URL (Ctrl+L)', self.choose_url), self.b_boox):
+            bar.pack_start(w)
+        for w in (menu, self.b_mark, self.b_find, button('view-fullscreen-symbolic', 'Pełny ekran (F11)', self.toggle_full)):
             bar.pack_end(w)
         self.set_titlebar(bar)
 
@@ -171,13 +175,17 @@ class Window(Gtk.ApplicationWindow):
         self.toc.connect('row-activated', lambda _l, r: self._go_toc(r.get_index()))
         self.marks.connect('row-activated', lambda _l, r: self._pick_mark(r))
         self.marks.set_placeholder(label('Ctrl+D dodaje zakładkę', 'dim', margin=16, visible=True))
+        self.history = Gtk.ListBox()
+        self.history.connect('row-activated', lambda _l, r: self._pick_recent(r))
+        self.history.connect('map', self._fill_recent)     # postęp w innych oknach mógł się zmienić
         self.tabs = Gtk.Stack(vexpand=True)
-        for name, title, w in (('toc', 'Spis treści', self.toc), ('marks', 'Zakładki', self.marks)):
+        for name, title, w in (('toc', 'Spis treści', self.toc), ('marks', 'Zakładki', self.marks), ('recent', 'Historia', self.history)):
             sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             sw.add(w)
             self.tabs.add_titled(sw, name, title)
-        self.side = box(Gtk.StackSwitcher(stack=self.tabs, halign=Gtk.Align.CENTER), self.tabs,
-                        vertical=True, css='side', width_request=250, hexpand=False, no_show_all=True)
+        self.tabs.connect('notify::visible-child-name', self._tab_changed)
+        self.side = box(Gtk.StackSwitcher(stack=self.tabs, halign=Gtk.Align.START), self.tabs,
+                        vertical=True, css='side', width_request=180, no_show_all=True)
 
         self.entry = Gtk.SearchEntry(width_chars=24, placeholder_text='Szukaj w dokumencie')
         self.entry.connect('activate', lambda _e: self.find_next())
@@ -203,7 +211,7 @@ class Window(Gtk.ApplicationWindow):
         address = widget(Gtk.Button(label='Adres URL…'), 'secondary', valign=Gtk.Align.CENTER, tooltip_text='Otwórz adres URL (Ctrl+L)')
         address.connect('clicked', lambda _b: self.choose_url())
         self.recent = widget(Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE), 'recent')
-        self.recent.connect('row-activated', lambda _l, r: self.app.open_recent(r.file, self))
+        self.recent.connect('row-activated', lambda _l, r: self._pick_recent(r))
         self.recent.set_placeholder(label('Otwórz plik Markdown lub EPUB, a pojawi się tutaj.', 'dim', margin=24, visible=True))
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         sw.add(self.recent)
@@ -211,7 +219,12 @@ class Window(Gtk.ApplicationWindow):
                     vertical=True, spacing=14, margin=20)
         self.pages = Gtk.Stack()
         self.pages.add_named(start, 'start')
-        self.pages.add_named(box(self.side, self.view), 'doc')
+        split = Gtk.Paned(position=self.app.state.get('side_width', 250))
+        split.pack1(self.side, False, False)
+        split.pack2(self.view, True, False)
+        split.connect('notify::position', self._side_resized)
+        self.split = split
+        self.pages.add_named(split, 'doc')
         self.add(self.pages)
         self.show_all_but_window()
 
@@ -221,7 +234,7 @@ class Window(Gtk.ApplicationWindow):
 
     KEYS = (  # skróty, opis, metoda; to samo źródło dla klawiszy i okna F1
         ('<Primary>o', 'Otwórz plik', 'choose'), ('<Primary>l', 'Otwórz adres URL', 'choose_url'),
-        ('<Primary>h', 'Ostatnio czytane', 'show_start'),
+        ('<Primary>h', 'Historia', 'toggle_recent'),
         ('F9', 'Spis treści', 'toggle_toc'), ('<Primary>b', 'Lista zakładek', 'toggle_marks'),
         ('<Primary>d', 'Dodaj lub usuń zakładkę', 'toggle_mark'),
         ('<Primary>Page_Down', 'Następna pozycja spisu treści', 'next'), ('<Primary>Page_Up', 'Poprzednia pozycja spisu treści', 'prev'),
@@ -275,12 +288,8 @@ class Window(Gtk.ApplicationWindow):
         font = self._menu_row(self.app.font or 'Czcionka domyślna', lambda: None, lambda: self._fill_menu('fonts'), 'go-next-symbolic')
         font.set_image_position(Gtk.PositionType.RIGHT)
         font.set_tooltip_text('Krój czcionki')
-        rows = [themes, font, sizes, widths, Gtk.Separator()]
-        send = (('Wyślij na Boox', self.send_boox),) if self.doc else ()
-        for text, fn in (('Otwórz…', self.choose), ('Otwórz adres URL…', self.choose_url), *send, ('Ostatnio czytane', self.show_start), ('Pełny ekran', self.toggle_full),
-                         ('Skróty klawiszowe', self.show_keys)):
-            rows.append(self._menu_row(text, self.popover.popdown, fn))
-        content = box(*rows, vertical=True, spacing=4)
+        keys = self._menu_row('Skróty klawiszowe', self.popover.popdown, self.show_keys)
+        content = box(themes, font, sizes, widths, Gtk.Separator(), keys, vertical=True, spacing=4)
         content.show_all()
         self.popover.add(content)
 
@@ -453,9 +462,13 @@ class Window(Gtk.ApplicationWindow):
         self.l_title.set_text('Czytnik')
         self.l_chapter.set_text('')
         self.l_pct.set_text('')
-        for b in (self.b_side, self.b_marks, self.b_find, self.b_mark):
+        for b in (self.b_side, self.b_marks, self.b_recent, self.b_boox, self.b_find, self.b_mark):
             b.set_sensitive(False)
-        clear(self.recent)
+        self._fill_recent(self.recent)
+
+    def _fill_recent(self, rows):
+        """Ta sama lista na ekranie startowym i w panelu; w panelu z wyróżnionym bieżącym dokumentem."""
+        clear(rows)
         docs = sorted(self.app.state['docs'].items(), key=lambda d: -d[1]['opened'])
         home = os.path.expanduser('~')
         for path, d in docs[:50]:
@@ -467,19 +480,32 @@ class Window(Gtk.ApplicationWindow):
                        vertical=True, hexpand=True, spacing=2)
             row = Gtk.ListBoxRow(tooltip_text=url or path)
             row.file = path
-            row.add(box(text, label('%d%%' % round(100 * d.get('pct', 0)), 'dim'),
-                        button('window-close-symbolic', 'Usuń z historii', lambda p=path: self.forget(p)), spacing=10))
+            line = box(text, label('%d%%' % round(100 * d.get('pct', 0)), 'dim'), spacing=10)
+            if path != self.file:   # bieżący i tak zaraz by wrócił
+                line.pack_start(button('window-close-symbolic', 'Usuń z historii', lambda p=path: self.forget(p)), False, True, 0)
+            row.add(line)
             if not exists and not url:
                 text.set_opacity(.6)
-            self.recent.add(row)
-        self.recent.show_all()
+            rows.add(row)
+            if path == self.file:
+                rows.select_row(row)
+        rows.show_all()
+
+    def _pick_recent(self, row):
+        self.app.open_recent(row.file, self, replace=True)
+        if self.doc:    # zaznaczenie wraca na bieżący, także gdy wybrany jest w innym oknie albo się nie otworzył
+            self._fill_recent(self.history)
+            self.web.grab_focus()
 
     def forget(self, path):
         def remove():
             if self.app.state['docs'].pop(path, {}).get('url') and path.startswith(remote.CACHE + os.sep) and os.path.exists(path):
                 os.unlink(path)
             self.app.marks_changed()
-            self.show_start()
+            if self.doc:
+                self._fill_recent(self.history)
+            else:
+                self.show_start()
         marks = len(self.app.state['docs'][path]['marks'])
         if not marks:
             return remove()
@@ -532,6 +558,12 @@ class Window(Gtk.ApplicationWindow):
         dialog.show()
         self.dialog = dialog  # bez referencji dialog natywny znika
 
+    def _failed(self, text):
+        if self.doc:    # nieudany wybór z historii nie zabiera czytanego dokumentu
+            self.say(text, 8)
+        else:
+            self.show_start(text)
+
     def open(self, path, frag=''):
         kind = EXTENSIONS.get(os.path.splitext(path)[1].lower())
         try:
@@ -541,11 +573,11 @@ class Window(Gtk.ApplicationWindow):
                 self._webview()  # proces WebKita startuje równolegle z parsowaniem
             doc = kind(path)
         except FileNotFoundError:
-            return self.show_start('%s\nPlik nie istnieje.' % path)
+            return self._failed('%s\nPlik nie istnieje.' % path)
         except PermissionError:
-            return self.show_start('%s\nBrak uprawnień do odczytu pliku.' % path)
+            return self._failed('%s\nBrak uprawnień do odczytu pliku.' % path)
         except (OSError, ValueError) as e:
-            return self.show_start('%s\n%s' % (path, getattr(e, 'strerror', None) or e))
+            return self._failed('%s\n%s' % (path, getattr(e, 'strerror', None) or e))
         self._drop_doc()
         self.doc, self.file, self.group = doc, path, path
         self.host = self.app.add_doc(doc)
@@ -561,7 +593,7 @@ class Window(Gtk.ApplicationWindow):
             self._load(doc.chapters[0], self.TOP)
         self.set_title(doc.title)
         self.l_title.set_text(doc.title)
-        for b in (self.b_side, self.b_marks, self.b_find, self.b_mark):
+        for b in (self.b_side, self.b_marks, self.b_recent, self.b_boox, self.b_find, self.b_mark):
             b.set_sensitive(True)
         self.pages.set_visible_child_name('doc')
         self._show_side(self.app.state.get('side'))
@@ -648,6 +680,8 @@ class Window(Gtk.ApplicationWindow):
         if not self.doc:
             return
         msg = json.loads(result.get_js_value().to_string())
+        if msg['book'] != self.urls[0]:     # spóźniona wiadomość z poprzedniego dokumentu w tym oknie
+            return
         if 'pos' in msg:
             self._moved(msg['pos'])
         elif 'mark' in msg:
@@ -871,10 +905,10 @@ class Window(Gtk.ApplicationWindow):
             return
         hide = self.side.get_visible() and self.tabs.get_visible_child_name() == name
         self._show_side('' if hide else name)
-        (self.web if hide else self.toc if name == 'toc' else self.marks).grab_focus()
+        (self.web if hide else {'toc': self.toc, 'marks': self.marks, 'recent': self.history}[name]).grab_focus()
 
     def _show_side(self, name):
-        """Panel 'toc' lub 'marks'; pusta nazwa go chowa. Stan wraca przy następnym otwarciu."""
+        """Panel 'toc', 'marks' lub 'recent'; pusta nazwa go chowa. Stan wraca przy następnym otwarciu."""
         self.app.state['side'] = name
         self.app.touch()
         if name:
@@ -884,11 +918,24 @@ class Window(Gtk.ApplicationWindow):
         else:
             self.side.hide()
 
+    def _tab_changed(self, tabs, _prop):
+        if self.side.get_visible():
+            self.app.state['side'] = tabs.get_visible_child_name()
+            self.app.touch()
+
+    def _side_resized(self, split, _prop):
+        if self.side.get_visible():
+            self.app.state['side_width'] = split.get_position()
+            self.app.touch()
+
     def toggle_toc(self):
         self._panel('toc')
 
     def toggle_marks(self):
         self._panel('marks')
+
+    def toggle_recent(self):
+        self._panel('recent')
 
     # --- zakładki
 
@@ -1095,7 +1142,8 @@ class Reader(Gtk.Application):
         self.flush()
         Gtk.Application.do_shutdown(self)
 
-    def open_path(self, path, window=None, frag=''):
+    def open_path(self, path, window=None, frag='', replace=False):
+        """replace: w podanym oknie, nawet gdy ma już dokument."""
         path = os.path.abspath(path)
         windows = [w for w in self.get_windows() if isinstance(w, Window)]
         same = next((w for w in windows if w.file == path), None)
@@ -1103,17 +1151,17 @@ class Reader(Gtk.Application):
             if frag:
                 same.go(same.doc.chapters[0], {'id': frag})
         else:
-            free = window if window and not window.doc else next((w for w in windows if not w.doc), None)
+            free = window if window and (replace or not window.doc) else next((w for w in windows if not w.doc), None)
             same = free or Window(self)
             same.open(path, frag)
         same.present()
         return same
 
-    def open_recent(self, path, window):
+    def open_recent(self, path, window, replace=False):
         url = self.state['docs'].get(path, {}).get('url')
         if url and not os.path.exists(path):    # kopia zniknęła z pamięci podręcznej
             return self.open_url(url, window)
-        return self.open_path(path, window)
+        return self.open_path(path, window, replace=replace)
 
     def open_mark(self, path, mark, window):
         """Zakładka z dowolnego dokumentu; dotychczasowe miejsce czytania zostaje pod „wstecz”."""

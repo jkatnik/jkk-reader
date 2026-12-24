@@ -2,7 +2,7 @@
 
 Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
 
-![Okno czytnika: spis treści z lewej, obok tekst książki z ilustracją](docs/zrzut.png)
+![Okno czytnika: spis treści z lewej, obok tekst książki z ilustracją i menu na zaznaczonym słowie](docs/zrzut.png)
 
 - książka jako jeden ciągły tekst, bez przełączania rozdziałów
 - delikatne podświetlenie wiersza pod kursorem
@@ -10,7 +10,7 @@ Szybki, kompaktowy czytnik plików Markdown i EPUB. Tylko do odczytu.
 - zakładki ze wszystkich dokumentów, pogrupowane po tytułach
 - przypisy w dymku, bez skakania po książce
 - historia z powrotem do ostatniego miejsca czytania
-- szerokość kolumny zmieniana przeciąganiem jej brzegu
+- szerokość kolumny i panelu bocznego zmieniana przeciąganiem brzegu
 - otwieranie plików spod adresu URL, także ze stron plików w GitHub i GitLab
 - wysyłanie otwartego pliku na czytnik Boox przez internet
 - motywy jasny, ciemny i sepia, wybór kroju i rozmiaru czcionki (menu)
@@ -54,7 +54,7 @@ jkk-reader              # ostatnio czytane
 |---|---|
 | Ctrl+O | otwórz plik |
 | Ctrl+L | otwórz adres URL |
-| Ctrl+H | ostatnio czytane |
+| Ctrl+H | historia |
 | F9 | spis treści |
 | Ctrl+B | lista zakładek |
 | Ctrl+D | dodaj lub usuń zakładkę |
@@ -72,7 +72,7 @@ jkk-reader              # ostatnio czytane
 
 ## Wysyłanie na Boox
 
-Menu → „Wyślij na Boox” wysyła otwarty EPUB przez usługę send2boox; na czytniku książka pojawia się w „Push”. Plik Markdown idzie jako tekst `.txt`, bez obrazów. Za pierwszym razem trzeba podać e-mail albo telefon konta Boox i kod, który przyjdzie. Czytnik musi być zalogowany na to samo konto, na tym samym serwerze.
+Ikonka „Wyślij na Boox” na pasku wysyła otwarty EPUB przez usługę send2boox; na czytniku książka pojawia się w „Push”. Plik Markdown idzie jako tekst `.txt`, bez obrazów. Za pierwszym razem trzeba podać e-mail albo telefon konta Boox i kod, który przyjdzie. Czytnik musi być zalogowany na to samo konto, na tym samym serwerze.
 
 - Plik trafia na serwery producenta czytnika. Limit to 200 MB.
 - Token logowania jest w systemowym pęku kluczy (wpis „Czytnik: konto Boox”); usunięcie wpisu wylogowuje. Potrzebny jest pakiet `gir1.2-secret-1`.

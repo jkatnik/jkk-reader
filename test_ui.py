@@ -351,6 +351,83 @@ def historia(epub, md):
     assert state.load()['theme'] == 'sepia'
 
 
+def ostatnie(epub, md):
+    """Historia jako karta panelu: otwieranie w tym samym oknie, brak pliku, usuwanie."""
+    other = os.path.join(TMP, 'drugi.md')
+    opened(other).close()
+    opened(md).close()
+    w = opened(epub)
+    w.go('O/c3.xhtml', {'id': 'mid'})
+    wait(lambda: w.path == 'O/c3.xhtml', 'trzeci')
+    place = top(w)
+    files = lambda: [r.file for r in w.history.get_children()]
+    row = lambda path: next(r for r in w.history.get_children() if r.file == path)
+    pick = lambda path: w.history.emit('row-activated', row(path))
+    w.b_recent.clicked()
+    pause()
+    assert w.doc and w.side.get_visible() and w.tabs.get_visible_child_name() == 'recent'
+    assert files() == [epub, md, other] and w.history.get_selected_row().file == epub, files()
+    w.escape()
+    assert not w.side.get_visible() and top(w) == place
+
+    w.toggle_toc()
+    w.tabs.set_visible_child_name('recent')     # jak klik w kartę
+    assert app.state['side'] == 'recent', 'karta wybrana myszą też się zapamiętuje'
+    pick(md)
+    wait(lambda: w.ready and w.pos, 'drugi dokument')
+    pause()
+    assert w.file == md and len(app.get_windows()) == 1 and len(w.toc.get_children()) == 21
+    assert files()[0] == md == w.history.get_selected_row().file and w.side.get_visible()
+    os.unlink(other)
+    pick(other)
+    assert w.file == md and 'nie istnieje' in w.toast.get_text() and w.toast_box.get_visible()
+    assert w.history.get_selected_row().file == md
+    w.forget(other)
+    assert w.file == md and files() == [md, epub]
+    pick(epub)
+    wait(lambda: w.ready and w.pos, 'powrót do książki')
+    assert w.file == epub and w.path == 'O/c3.xhtml' and top(w) == place, w.pos
+    assert app.state['docs'][md]['pos']['path'] == md
+
+
+def panel(epub, md):
+    """Szerokość panelu: chwyt po obu stronach kreski, ciągnięcie prawdziwymi zdarzeniami GTK, zapis."""
+    w = opened(epub)
+    w.resize(1000, 700)
+    w.toggle_toc()
+    pause()
+    assert w.split.get_position() == 250
+    handle, kinds = w.split.get_handle_window(), A.Gdk.EventType
+    x, _y = handle.get_position()
+    assert x <= 246 and x + handle.get_width() >= 255, ('uchwyt', x, handle.get_width())
+
+    def event(kind, at):
+        e = A.Gdk.Event.new(kind)
+        e.window = handle
+        e.set_device(A.Gdk.Display.get_default().get_default_seat().get_pointer())
+        part = e.motion if kind == kinds.MOTION_NOTIFY else e.button
+        part.x, part.y = at - handle.get_position()[0], 300
+        part.x_root, part.y_root = at, 300
+        if kind == kinds.MOTION_NOTIFY:
+            part.state = A.Gdk.ModifierType.BUTTON1_MASK
+        else:
+            part.button = 1
+        A.Gtk.main_do_event(e)
+    event(kinds.BUTTON_PRESS, 251)
+    for at in range(261, 352, 10):
+        event(kinds.MOTION_NOTIFY, at)
+        pause(.02)
+    event(kinds.BUTTON_RELEASE, 351)
+    pause()
+    assert abs(w.side.get_allocated_width() - 350) < 3, w.side.get_allocated_width()
+    width = w.split.get_position()
+    stop()
+    start()
+    w = opened(epub)
+    pause()
+    assert w.side.get_allocated_width() == width == state.load()['side_width'], 'po ponownym otwarciu'
+
+
 def przypisy(epub, md):
     w = opened(epub)
     note = 'document.getElementById("jkk-note")?.textContent.replace(/\\s+/g, " ").trim()'
@@ -808,7 +885,7 @@ def okno(epub, md):
     assert state.load()['window'] == ''
 
 
-PARTS = {f.__name__: f for f in (wysylka, akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
+PARTS = {f.__name__: f for f in (ostatnie, panel, wysylka, akordeon, adres, kolumna, wiersz, czcionka, okno, markdown, nawigacja, menu, przypisy, wyszukiwanie, pozycja, historia)}
 
 if __name__ == '__main__':
     try:

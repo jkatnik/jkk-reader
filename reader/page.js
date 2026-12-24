@@ -12,7 +12,7 @@
   const SEL = 'p,li,h1,h2,h3,h4,h5,h6,pre,blockquote,tr,img,svg,figure,div,dt,dd,hr';
   const root = document.documentElement;
   const parts = BOOK.parts.map((url, n) => ({n, url, size: BOOK.sizes[n], els: [], h: 0}));
-  const post = m => window.webkit.messageHandlers.reader.postMessage(JSON.stringify(m));
+  const post = m => window.webkit.messageHandlers.reader.postMessage(JSON.stringify({...m, book: BOOK.parts[0]}));
   const clean = s => s.replace(/\s+/g, ' ').trim();
   const shell = {doc: document, win: window};      // strona z ramkami; w niej jest dymek przypisu
   const max = () => root.scrollHeight - innerHeight;

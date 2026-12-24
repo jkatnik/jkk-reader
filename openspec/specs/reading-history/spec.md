@@ -20,6 +20,17 @@ Program uruchomiony bez pliku SHALL pokazywać listę ostatnio otwieranych dokum
 - **WHEN** żaden dokument nie był jeszcze otwierany
 - **THEN** okno zachęca do otwarcia pliku
 
+### Requirement: Historia w panelu bocznym
+W trakcie czytania lista ostatnio otwieranych SHALL być kartą panelu bocznego, obok spisu treści i zakładek, dostępną z ikonki na pasku i z klawiatury. Wybrany dokument SHALL otwierać się w tym samym oknie, chyba że jest już otwarty w innym.
+
+#### Scenario: Podgląd historii
+- **WHEN** użytkownik w trakcie czytania otwiera i zamyka kartę historii
+- **THEN** czytany dokument pozostaje widoczny, w tym samym miejscu
+
+#### Scenario: Niedostępny plik
+- **WHEN** użytkownik wybiera z karty historii plik, którego nie da się otworzyć
+- **THEN** pojawia się komunikat, a czytany dokument pozostaje otwarty
+
 ### Requirement: Zapamiętana pozycja
 Program SHALL zapamiętywać pozycję czytania każdego dokumentu i przywracać ją przy ponownym otwarciu, także po zmianie rozmiaru okna lub tekstu.
 

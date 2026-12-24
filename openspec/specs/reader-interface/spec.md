@@ -30,6 +30,13 @@ Program SHALL zapamiętywać, czy panel boczny był widoczny i na której karcie
 - **WHEN** użytkownik zamyka czytnik z otwartym spisem treści i uruchamia go ponownie
 - **THEN** dokument otwiera się ze spisem treści w panelu
 
+### Requirement: Szerokość panelu bocznego
+Program SHALL pozwalać zmieniać szerokość panelu przeciąganiem jego brzegu i zapamiętywać ją po ponownym uruchomieniu.
+
+#### Scenario: Przeciągnięcie brzegu panelu
+- **WHEN** użytkownik przeciąga brzeg panelu
+- **THEN** panel zmienia szerokość na bieżąco, a u góry okna pozostaje ten sam akapit
+
 ### Requirement: Wiersz pod kursorem
 Program SHALL delikatnie podświetlać wiersz tekstu pod kursorem myszy, bez zmiany układu tekstu.
 
