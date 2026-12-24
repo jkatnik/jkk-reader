@@ -58,7 +58,7 @@ jkk-reader              # ostatnio czytane
 | F9 | spis treści |
 | Ctrl+B | lista zakładek |
 | Ctrl+D | dodaj lub usuń zakładkę |
-| prawy przycisk na zaznaczeniu | kopiuj, zakładka, szukaj w Google, Wikipedii, YouTube, Google Maps |
+| prawy przycisk na zaznaczeniu | kopiuj, zakładka, zapytaj AI, szukaj w Google, Wikipedii, YouTube, Google Maps |
 | Spacja, Page Down, Page Up | przewijanie całej książki |
 | Ctrl+Page Down, Ctrl+Page Up | następna, poprzednia pozycja spisu treści |
 | Alt+Lewo, Alt+Prawo lub boczne przyciski myszy | wstecz, dalej |
@@ -69,6 +69,12 @@ jkk-reader              # ostatnio czytane
 | F11 | pełny ekran |
 | F1 | lista skrótów |
 | Esc, Ctrl+W | zamknij panel, zamknij okno |
+
+## Zapytaj AI
+
+Prawy przycisk na zaznaczeniu → „Zapytaj AI” otwiera domyślnego asystenta z gotowym pytaniem o wyjaśnienie. Dołącza tytuł, autora, rozdział, zaznaczenie i do 1000 znaków tekstu przed nim i po nim. Nic nie wysyła się samo: pytanie można zmienić, a zatwierdza się je w oknie asystenta.
+
+Pozycja jest w menu tylko wtedy, gdy w systemie jest program obsługujący adresy `ai:` (`xdg-mime query default x-scheme-handler/ai`).
 
 ## Wysyłanie na Boox
 

@@ -83,6 +83,7 @@ class Epub:
         self.sizes = [max(1, self.zip.getinfo(c).file_size) for c in self.chapters]
         titles = [label(t) for t in find(root, 'title')]
         self.title = next(filter(None, titles), None) or posixpath.splitext(posixpath.basename(path))[0]
+        self.author = ', '.join(filter(None, map(label, find(root, 'creator'))))
         self.toc = []
         guide = next((self._join(opf, r.get('href', ''))[0] for r in find(root, 'reference') if r.get('type') == 'toc'), None)
         for source, parse in ((nav, self._nav), (ncx, self._ncx), (guide, self._nav)):

@@ -110,6 +110,17 @@ Program SHALL pokazywać na zaznaczonym tekście menu z kopiowaniem, dodaniem za
 - **WHEN** menu jest otwarte, a użytkownik naciska Print Screen
 - **THEN** działa systemowy skrót zrzutu ekranu
 
+### Requirement: Pytanie do asystenta AI
+Menu kontekstowe SHALL pozwalać zapytać o zaznaczony tekst domyślnego asystenta AI przez schemat `ai:`, przekazując tytuł, autora, rozdział, zaznaczenie i jego najbliższe otoczenie. Program MUST NOT przekazywać całego dokumentu, ścieżki pliku ani adresu, z którego pochodzi. Bez programu obsługującego `ai:` pozycji SHALL nie być w menu.
+
+#### Scenario: Pytanie o słowo
+- **WHEN** użytkownik zaznacza słowo i wybiera „Zapytaj AI”
+- **THEN** otwiera się asystent z prośbą o wyjaśnienie i kontekstem, a użytkownik sam zatwierdza wysłanie
+
+#### Scenario: Zaznaczenie w przypisie
+- **WHEN** zaznaczony tekst jest w dymku przypisu
+- **THEN** kontekst zawiera cały przypis i miejsce w tekście, z którego prowadzi
+
 ### Requirement: Szybki start
 Program SHALL pokazać treść pliku Markdown do 200 KB lub rozdziału książki EPUB w medianie do 400 ms od uruchomienia, przy plikach systemowych w pamięci podręcznej, na komputerze docelowym.
 

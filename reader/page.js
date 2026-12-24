@@ -134,14 +134,13 @@
     move(y);
   }
 
-  // Pozycja spisu: ostatnia, która zaczyna się w górnej ćwiartce okna lub wyżej.
-  function section(at) {
+  // Pozycja spisu: ostatnia, która zaczyna się nad podaną wysokością; domyślnie w górnej ćwiartce okna.
+  function section(at, line = innerHeight / 4) {
     const tops = BOOK.toc.map(([n, id]) => {
       if (n !== at.n) return n < at.n ? (n - at.n) * 1e9 : Infinity;
       const el = id && byId(parts[n], id);
       return el ? el.getBoundingClientRect().top + shift(parts[n]) : start(parts[n]);
     });
-    const line = innerHeight / 4;
     let best = -1;
     tops.forEach((y, k) => { if (y <= line && (best < 0 || y >= tops[best])) best = k; });
     // Początek części, a jej pierwszy śródtytuł jest tuż niżej: to już on jest bieżący.
@@ -453,8 +452,45 @@
   }
   const lookup = n => { const s = selection(); if (s) post({lookup: n, text: s.text.slice(0, 500)}); };
 
+  // Zaznaczenie z rozdziałem i otoczeniem, żeby pytanie było zrozumiałe bez książki. Handler ai: mieści ok. 13 tys. znaków.
+  function ask() {
+    const s = selection();
+    if (!s) return;
+    let {p, range} = s, note = '', block = null;
+    if (bubble && bubble.contains(range.startContainer)) {      // otoczeniem przypisu jest miejsce, z którego prowadzi
+      note = clean(bubble.textContent);
+      p = parts.find(q => q.doc === source.ownerDocument);
+      range = p.doc.createRange();
+      range.selectNode(source);
+    }
+    const text = (from, i, to, j) => {
+      const r = p.doc.createRange(), walk = p.doc.createTreeWalker(p.doc.body, NodeFilter.SHOW_TEXT);
+      let out = '';
+      r.setStart(from, i);
+      r.setEnd(to, j);
+      while (walk.nextNode()) {
+        const node = walk.currentNode, own = node.parentElement.closest(SEL);
+        if (!r.intersectsNode(node) || node.parentElement.closest('script,style')) continue;
+        if (own !== block) out += '\n';
+        block = own;
+        out += node.data.slice(node === from ? i : 0, node === to ? j : undefined).replace(/\s+/g, ' ');
+      }
+      return out;
+    };
+    const tidy = t => t.split('\n').map(clean).filter(Boolean).join('\n');
+    const cut = (t, max) => t.length > max ? t.slice(0, max) + '…' : t;
+    const {startContainer: a, startOffset: i, endContainer: b, endOffset: j} = range, body = p.doc.body;
+    const before = text(body, 0, a, i), picked = text(a, i, b, j), after = text(b, j, body, body.childNodes.length);
+    const box = range.getClientRects()[0] || range.getBoundingClientRect();
+    post({ask: {
+      text: cut(note ? s.text : tidy(picked), 8000), note: cut(note, 1000), toc: section({n: p.n}, box.bottom + shift(p)),
+      around: tidy((before.length > 1000 ? '…' + before.slice(-1000) : before) +
+                   (picked.length > 200 ? ' [zaznaczony tekst] ' : picked) + cut(after, 1000)),
+    }});
+  }
+
   window.jkk = {
-    go, find, clear, closeNote, markSelection, lookup, column, part: n => parts[n],
+    go, find, clear, closeNote, markSelection, lookup, ask, column, part: n => parts[n],
     attach(win) {
       const p = parts.find(q => q.frame?.contentWindow === win);
       if (p && !p.doc) open(p, win);

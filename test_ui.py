@@ -12,7 +12,8 @@ import tempfile
 import threading
 import time
 import zipfile
-from urllib.parse import quote_plus, unquote
+from types import SimpleNamespace
+from urllib.parse import parse_qs, quote_plus, unquote, urlsplit
 
 TMP = tempfile.mkdtemp(prefix='jkk-reader-test-')
 os.environ['XDG_STATE_HOME'] = TMP
@@ -106,7 +107,7 @@ def make_files(port):
              '2': (page % (2, '<div id="vh" style="height: 50vh"></div>' + paras('drugi'))).replace(
                  '<title/>', '<title/><link rel="stylesheet" href="b.css"/>'),
              '3': page % (3, '<p><a id="fn2" href="c1.xhtml#r2">2</a> Treść druga</p>' + paras('trzeci') + '<h2 id="mid">Środek</h2><p>Unikalna <b>igła</b> w stogu</p>' + paras('dalszy'))}
-    opf = ('<package><metadata><title>Książka</title></metadata><manifest>%s<item id="t" href="t.ncx" media-type="application/x-dtbncx+xml"/>'
+    opf = ('<package><metadata><title>Książka</title><creator>Jan Ż &amp; S-ka</creator></metadata><manifest>%s<item id="t" href="t.ncx" media-type="application/x-dtbncx+xml"/>'
            '</manifest><spine toc="t">%s</spine></package>') % (
         '<item id="css" href="b.css" media-type="text/css"/>' + ''.join('<item id="c%s" href="c%s.xhtml" media-type="application/xhtml+xml"/>' % (n, n) for n in parts),
         ''.join('<itemref idref="c%s"/>' % n for n in parts))
@@ -479,6 +480,44 @@ def menu(epub, md):
         chosen = pick('Wyszukaj w ' + name)
         wait(lambda: urls, name)
         assert urls == [url + quote_plus(' '.join(chosen.split()))], urls
+    # pytanie do AI: tylko z handlerem ai:, z kontekstem, bez ścieżki pliku
+    def ask():
+        urls.clear()
+        js(w, 'jkk.ask()')
+        q = parse_qs(urlsplit(wait(lambda: urls, 'pytanie do AI')[0]).query, strict_parsing=True)
+        return q['prompt'][0], q['context'][0]
+    handler = []
+    A.Gio.AppInfo = SimpleNamespace(get_default_for_uri_scheme=lambda s: s == 'ai' and handler)
+    w._show_context(10, 10, True)
+    assert 'Zapytaj AI' not in [b.get_label() for b in w.context.get_children()]
+    handler.append(1)
+    urls.clear()
+    chosen = pick('Zapytaj AI').strip()
+    wait(lambda: urls, 'pytanie z menu')
+    assert urls[0].startswith('ai:/new?prompt=Wyja%C5%9Bnij%20')
+    prompt, context = ask()
+    lines = context.split('\n')
+    assert lines[:5] == ['Tytuł: Książka', 'Autor: Jan Ż & S-ka', 'Rozdział: Pierwszy', 'Zaznaczony tekst:', chosen], lines
+    assert lines[5] == 'Otoczenie:' and lines[6][0] == '…' and lines[-1][-1] == '…' and TMP not in context
+    full = js(w, part(0) + '.querySelectorAll("p")[20].textContent').strip()
+    assert full in lines and 1900 < len(' '.join(lines[6:])) < 2100, 'cały akapit w jednym wierszu'
+    w.doc.toc[3] = (1, *w.doc.toc[3][1:])
+    js(w, '{ const d = %s, h = d.getElementById("mid"); d.getSelection().selectAllChildren(h) } 1' % part(2))
+    js(w, part(0) + '.getSelection().removeAllRanges()')
+    assert 'Rozdział: Trzeci › Środek\nZaznaczony tekst:\nŚrodek\n' in ask()[1], ask()[1]
+    js(w, part(2) + '.getSelection().selectAllChildren(%s.body)' % part(2))
+    context = ask()[1]
+    assert '[zaznaczony tekst]' in context and 8000 < len(context) < 13000, len(context)
+    js(w, part(2) + '.getSelection().removeAllRanges()')
+    w.go('O/c1.xhtml', w.TOP)
+    pause()
+    js(w, part(0) + '.getElementById("r1").click()')
+    wait(lambda: w.note, 'dymek')
+    js(w, '{ const t = document.querySelector("#jkk-note p").firstChild; getSelection().setBaseAndExtent(t, 0, t, 5) } 1')
+    context = ask()[1]
+    assert 'Zaznaczony tekst:\nTreść\nCały przypis:\nTreść pierwsza\nOtoczenie:\n' in context and 'przypis www ?' in context, context
+    w.escape()
+
     w._show_context(10, 10, True)
     w.toggle_toc()
     w.escape()

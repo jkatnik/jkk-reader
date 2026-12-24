@@ -152,7 +152,7 @@ def render(src):
 
 
 class Markdown:
-    kind = 'md'
+    kind, author = 'md', ''
 
     def __init__(self, path):
         with open(path, encoding='utf-8-sig', errors='replace') as f:

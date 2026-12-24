@@ -7,7 +7,7 @@ import signal
 import string
 import sys
 import time
-from urllib.parse import quote_plus, unquote
+from urllib.parse import quote, quote_plus, unquote
 
 import gi
 gi.require_version('Gdk', '3.0')
@@ -688,6 +688,8 @@ class Window(Gtk.ApplicationWindow):
             self._add_mark(self._with_path(msg['mark']))
         elif 'lookup' in msg:
             Gtk.show_uri_on_window(self, LOOKUP[msg['lookup']][2] + quote_plus(msg['text']), Gdk.CURRENT_TIME)
+        elif 'ask' in msg:
+            self._ask(**msg['ask'])
         elif 'note' in msg:
             self.note = msg['note']
         elif 'follow' in msg:
@@ -703,6 +705,19 @@ class Window(Gtk.ApplicationWindow):
                 self.app.quit()
             if not self.toc.get_children():
                 GLib.idle_add(self._fill_side)
+
+    def _ask(self, text, note, toc, around):
+        """Pytanie do asystenta AI wybranego w systemie (schemat ai:); użytkownik sam je wysyła i może zmienić."""
+        chapter, level = [], float('inf')
+        for depth, name, *_place in reversed(self.doc.toc[:toc + 1]):   # razem z nadrzędnymi: „Część 2 › Rozdział 1”
+            if depth < level:
+                chapter.insert(0, name)
+                level = depth
+        head = (('Tytuł', self.doc.title), ('Autor', self.doc.author), ('Rozdział', ' › '.join(chapter)),
+                ('Zaznaczony tekst', '\n' + text), ('Cały przypis', '\n' + note if note else ''), ('Otoczenie', '\n' + around))
+        context = '\n'.join('%s:%s%s' % (k, '' if v[0] == '\n' else ' ', v) for k, v in head if v)
+        Gtk.show_uri_on_window(self, 'ai:/new?prompt=%s&context=%s' % (quote('Wyjaśnij zaznaczony tekst.', safe=''), quote(context, safe='')),
+                               Gdk.CURRENT_TIME)
 
     def _with_path(self, pos):
         return {'path': self.doc.chapters[pos.pop('n')], **pos}
@@ -784,6 +799,8 @@ class Window(Gtk.ApplicationWindow):
         if selected:
             rows += [('Kopiuj', 'edit-copy-symbolic', lambda: self.web.execute_editing_command('Copy')),
                      ('Zakładka w tym miejscu', 'jkk-bookmark-add-symbolic', lambda: self._js('jkk.markSelection()'))]
+            if Gio.AppInfo.get_default_for_uri_scheme('ai'):
+                rows.append(('Zapytaj AI', 'jkk-ai-symbolic', lambda: self._js('jkk.ask()')))
             rows += [('Wyszukaj w ' + name, icon, lambda n=n: self._js('jkk.lookup(%d)' % n))
                      for n, (name, icon, _url) in enumerate(LOOKUP)]
         if link and not link.startswith('reader:'):
