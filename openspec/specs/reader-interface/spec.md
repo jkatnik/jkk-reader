@@ -14,7 +14,11 @@ Okno SHALL składać się z jednego paska o wysokości do 40 px i treści; panel
 
 #### Scenario: Pełny ekran
 - **WHEN** użytkownik naciska F11
-- **THEN** treść zajmuje cały ekran bez paska
+- **THEN** treść zajmuje cały ekran bez paska i panelu bocznego
+
+#### Scenario: Powrót z pełnego ekranu
+- **WHEN** użytkownik wychodzi z pełnego ekranu, a wcześniej miał otwarty panel boczny
+- **THEN** panel wraca na tej samej karcie i o tej samej szerokości
 
 ### Requirement: Zapamiętany tryb okna
 Program SHALL zapamiętywać, czy okno było na pełnym ekranie lub zmaksymalizowane, i otwierać się w tym samym trybie.

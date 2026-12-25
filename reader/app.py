@@ -603,7 +603,7 @@ class Window(Gtk.ApplicationWindow):
         for b in (self.b_side, self.b_marks, self.b_recent, self.b_boox, self.b_find, self.b_mark):
             b.set_sensitive(True)
         self.pages.set_visible_child_name('doc')
-        self._show_side(self.app.state.get('side'))
+        self._show_side('' if self.full else self.app.state.get('side'))
         self.web.grab_focus()
 
     @property
@@ -932,9 +932,12 @@ class Window(Gtk.ApplicationWindow):
         (self.web if hide else {'toc': self.toc, 'marks': self.marks, 'recent': self.history}[name]).grab_focus()
 
     def _show_side(self, name):
-        """Panel 'toc', 'marks' lub 'recent'; pusta nazwa go chowa. Stan wraca przy następnym otwarciu."""
-        self.app.state['side'] = name
-        self.app.touch()
+        """Panel 'toc', 'marks' lub 'recent'; pusta nazwa go chowa. Stan wraca przy następnym otwarciu.
+
+        Na pełnym ekranie panel jest chwilowy: zapamiętany zostaje ten ze zwykłego okna."""
+        if not self.full:
+            self.app.state['side'] = name
+            self.app.touch()
         if name:
             self.side.set_no_show_all(False)
             self.side.show_all()
@@ -943,7 +946,7 @@ class Window(Gtk.ApplicationWindow):
             self.side.hide()
 
     def _tab_changed(self, tabs, _prop):
-        if self.side.get_visible():
+        if self.side.get_visible() and not self.full:
             self.app.state['side'] = tabs.get_visible_child_name()
             self.app.touch()
 
@@ -1083,6 +1086,11 @@ class Window(Gtk.ApplicationWindow):
         if event.changed_mask & (states.FULLSCREEN | states.MAXIMIZED) and not self.closing:
             self.app.state['window'] = 'full' if self.full else 'max' if event.new_window_state & states.MAXIMIZED else ''
             self.app.touch()
+        if event.changed_mask & states.FULLSCREEN and self.doc and not self.closing:
+            focused = self.side.get_focus_child()
+            self._show_side('' if self.full else self.app.state.get('side'))
+            if self.full and focused:
+                self.web.grab_focus()
 
     def escape(self):
         if self.popover.get_visible():

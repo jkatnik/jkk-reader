@@ -429,6 +429,31 @@ def panel(epub, md):
     pause()
     assert w.side.get_allocated_width() == width == state.load()['side_width'], 'po ponownym otwarciu'
 
+    # Pełny ekran chowa panel, a zwykłe okno go przywraca, cokolwiek działo się po drodze.
+    def full(on):
+        w.toggle_full()
+        wait(lambda: w.full == on, 'pełny ekran: %s' % on)
+        pause()
+    w.toc.grab_focus()
+    full(True)
+    assert not w.side.get_visible() and w.get_focus() is w.web, w.get_focus()
+    w.toggle_toc()
+    assert w.side.get_visible(), 'F9 na pełnym ekranie'
+    w.toggle_toc()
+    full(False)
+    assert w.side.get_visible() and w.tabs.get_visible_child_name() == 'toc'
+    assert w.side.get_allocated_width() == width, w.side.get_allocated_width()
+    full(True)
+    stop()
+    assert state.load()['side'] == 'toc'
+    start()
+    w = opened(epub)
+    wait(lambda: w.full, 'przywrócony pełny ekran')
+    pause()
+    assert not w.side.get_visible(), 'panel po starcie na pełnym ekranie'
+    full(False)
+    assert w.side.get_visible()
+
 
 def przypisy(epub, md):
     w = opened(epub)
